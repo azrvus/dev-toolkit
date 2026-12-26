@@ -41,6 +41,11 @@ def retry_with_backoff(
 ) -> Callable[[F], F]:
     """Decorator to retry synchronous or asynchronous functions with exponential backoff and jitter."""
 
+    if not isinstance(retries, int) or isinstance(retries, bool):
+        raise TypeError("retries must be an integer")
+    if retries < 0:
+        raise ValueError("retries must be non-negative")
+
     def decorator(func: F) -> F:
         if inspect.iscoroutinefunction(func):
 

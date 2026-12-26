@@ -72,3 +72,35 @@ def test_retry_on_retry_callback():
     assert len(retried_attempts) == 2
     assert retried_attempts[0][0] == 1
     assert retried_attempts[1][0] == 2
+
+
+@pytest.mark.parametrize("retries", [-1, -10])
+def test_negative_retries_are_rejected(retries):
+    with pytest.raises(ValueError, match="retries must be non-negative"):
+        retry_with_backoff(retries=retries)
+
+
+@pytest.mark.parametrize("retries", [True, False, 1.5, "3", None])
+def test_non_integer_retries_are_rejected(retries):
+    with pytest.raises(TypeError, match="retries must be an integer"):
+        retry_with_backoff(retries=retries)
+
+
+@pytest.mark.parametrize("asynchronous", [False, True])
+def test_zero_retries_executes_once_and_propagates_error(asynchronous):
+    calls = []
+
+    def fail():
+        calls.append(1)
+        raise RuntimeError("original failure")
+
+    async def async_fail():
+        fail()
+
+    decorated = retry_with_backoff(retries=0)(async_fail if asynchronous else fail)
+    with pytest.raises(RuntimeError, match="original failure"):
+        if asynchronous:
+            asyncio.run(decorated())
+        else:
+            decorated()
+    assert calls == [1]
