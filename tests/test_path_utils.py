@@ -58,3 +58,70 @@ def test_get_tree(tmp_path):
     assert "folder_a/" in tree_str
     assert "file1.py" in tree_str
     assert "file2.txt" in tree_str
+
+
+def test_find_files_exclusions_are_relative_to_search_root(tmp_path):
+    root = tmp_path / ".venv" / "project"
+    root.mkdir(parents=True)
+    expected = root / "app.py"
+    expected.touch()
+    assert list(find_files(root, patterns=["*.py"])) == [expected]
+
+
+def test_find_files_prunes_excluded_directories(tmp_path, monkeypatch):
+    import os
+
+    hidden = tmp_path / ".git" / "objects"
+    hidden.mkdir(parents=True)
+    (hidden / "hidden.py").touch()
+    expected = tmp_path / "visible.py"
+    expected.touch()
+    visited = []
+    real_walk = os.walk
+
+    def tracked_walk(*args, **kwargs):
+        for current, directories, filenames in real_walk(*args, **kwargs):
+            visited.append(Path(current))
+            yield current, directories, filenames
+
+    monkeypatch.setattr("dev_toolkit.path_utils.os.walk", tracked_walk)
+    assert list(find_files(tmp_path, patterns=["*.py"])) == [expected]
+    assert visited == [tmp_path]
+
+
+def test_find_files_can_include_normally_excluded_directories(tmp_path):
+    root = tmp_path / ".git"
+    root.mkdir()
+    expected = root / "config"
+    expected.touch()
+    assert list(find_files(tmp_path, exclude_dirs=())) == [expected]
+
+
+def test_get_tree_does_not_follow_directory_symlinks(tmp_path):
+    root = tmp_path / "project"
+    root.mkdir()
+    external = tmp_path / "external"
+    external.mkdir()
+    (external / "outside.txt").touch()
+    try:
+        (root / "linked").symlink_to(external, target_is_directory=True)
+        (root / "loop").symlink_to(root, target_is_directory=True)
+    except (OSError, NotImplementedError):
+        pytest.skip("Directory symlinks are unavailable")
+
+    preview = get_tree(root, max_depth=10)
+    assert "linked/" in preview
+    assert "loop/" in preview
+    assert "outside.txt" not in preview
+    assert preview.count("loop/") == 1
+
+
+def test_get_tree_respects_depth_and_exclusions(tmp_path):
+    (tmp_path / "src" / "nested").mkdir(parents=True)
+    (tmp_path / "src" / "nested" / "deep.py").touch()
+    (tmp_path / ".git").mkdir()
+    assert get_tree(tmp_path, max_depth=0) == f"{tmp_path.name}/"
+    preview = get_tree(tmp_path, max_depth=1)
+    assert "src/" in preview
+    assert "nested" not in preview
+    assert ".git" not in preview
