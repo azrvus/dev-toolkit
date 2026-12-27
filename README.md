@@ -63,6 +63,11 @@ With no subcommand, the CLI prints `Dev Toolkit CLI operational.`. With `--verbo
 (or `-v`), it also prints `Verbose mode enabled.`. Library utilities are used
 through Python imports. The dataset validation subcommand is documented below.
 
+## Filesystem utilities
+
+See the [filesystem guide](docs/filesystem-utilities.md) for file searches,
+custom exclusions and directory-tree previews with example output.
+
 ## Development
 
 ```bash
