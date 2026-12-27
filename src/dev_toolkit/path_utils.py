@@ -1,5 +1,6 @@
 """Filesystem path and directory pattern utilities."""
 
+import os
 from collections.abc import Generator, Sequence
 from pathlib import Path
 
@@ -41,11 +42,12 @@ def find_files(
 
     exclude_set = set(exclude_dirs)
 
-    for item in dir_path.rglob("*"):
-        if any(part in exclude_set for part in item.parts):
-            continue
-        if item.is_file() and any(item.match(pat) for pat in patterns):
-            yield item
+    for current, directories, filenames in os.walk(dir_path, followlinks=False):
+        directories[:] = [name for name in directories if name not in exclude_set]
+        for name in filenames:
+            item = Path(current) / name
+            if item.is_file() and any(item.match(pat) for pat in patterns):
+                yield item
 
 
 def get_tree(
