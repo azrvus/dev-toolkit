@@ -27,7 +27,7 @@ class _CacheEntry:
 
 
 def ttl_cache(ttl: float = 60.0, maxsize: int | None = 128) -> Callable[[F], F]:
-    """Decorator to cache function results with a TTL and maxsize (LRU)."""
+    """Cache results with LRU eviction; TTL starts after successful computation."""
 
     def decorator(func: F) -> F:
         cache: OrderedDict[tuple[Any, ...], _CacheEntry] = OrderedDict()
@@ -54,7 +54,7 @@ def ttl_cache(ttl: float = 60.0, maxsize: int | None = 128) -> Callable[[F], F]:
 
             misses += 1
             result = func(*args, **kwargs)
-            expires_at = now + ttl
+            expires_at = time.monotonic() + ttl
 
             # Evict LRU item if maxsize is reached
             if maxsize is not None and len(cache) >= maxsize > 0:

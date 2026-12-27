@@ -56,3 +56,27 @@ def test_ttl_cache_maxsize_eviction():
     identity.cache_clear()
     assert identity.cache_info().currsize == 0
     assert identity.cache_info().hits == 0
+
+
+def test_slow_computation_receives_full_ttl(monkeypatch):
+    clock = [0.0]
+    monkeypatch.setattr("dev_toolkit.cache.time.monotonic", lambda: clock[0])
+    calls = []
+
+    @ttl_cache(ttl=5.0)
+    def slow_value():
+        calls.append(1)
+        clock[0] += 10.0
+        return len(calls)
+
+    assert slow_value() == 1
+    # Computation took longer than the TTL, but its fresh result remains cached.
+    clock[0] = 14.9
+    assert slow_value() == 1
+    assert len(calls) == 1
+    # The entry expires exactly five seconds after the computation completed.
+    clock[0] = 15.0
+    assert slow_value() == 2
+    assert len(calls) == 2
+    assert slow_value.cache_info().hits == 1
+    assert slow_value.cache_info().misses == 2
