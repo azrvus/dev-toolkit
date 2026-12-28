@@ -22,3 +22,14 @@ def test_remove_query_params():
     url = "https://example.com/path?foo=bar&baz=123"
     cleaned = remove_query_params(url, ["baz"])
     assert cleaned == "https://example.com/path?foo=bar"
+
+
+def test_blank_values_survive_query_operations():
+    url = "https://example.com/?flag=&empty#section"
+    assert parse_query_params(url) == {"flag": "", "empty": ""}
+    assert add_query_params(url, {"page": "2"}) == (
+        "https://example.com/?flag=&empty=&page=2#section"
+    )
+    assert remove_query_params(url, ["missing"]) == (
+        "https://example.com/?flag=&empty=#section"
+    )
