@@ -25,11 +25,12 @@ def add_query_params(url: str, params: dict[str, str]) -> str:
 def remove_query_params(url: str, keys_to_remove: list[str]) -> str:
     """Remove specific query parameters from a URL string."""
     parsed = urlparse(url)
-    query_params = dict(parse_qsl(parsed.query, keep_blank_values=True))
-
-    for key in keys_to_remove:
-        query_params.pop(key, None)
-
+    excluded = set(keys_to_remove)
+    query_params = [
+        (key, value)
+        for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+        if key not in excluded
+    ]
     new_query = urlencode(query_params)
     new_parts = parsed._replace(query=new_query)
     return urlunparse(new_parts)

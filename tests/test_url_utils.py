@@ -33,3 +33,12 @@ def test_blank_values_survive_query_operations():
     assert remove_query_params(url, ["missing"]) == (
         "https://example.com/?flag=&empty=#section"
     )
+
+
+def test_removal_preserves_unrelated_repeated_parameters():
+    url = "/search?tag=python&drop=1&tag=cli&drop=2&flag=#results"
+    assert remove_query_params(url, ["drop"]) == (
+        "/search?tag=python&tag=cli&flag=#results"
+    )
+    assert remove_query_params(url, []) == url
+    assert remove_query_params("/search?tag=a&tag=b#end", ["tag"]) == "/search#end"
