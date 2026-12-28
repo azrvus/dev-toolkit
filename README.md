@@ -68,6 +68,11 @@ through Python imports. The dataset validation subcommand is documented below.
 See the [filesystem guide](docs/filesystem-utilities.md) for file searches,
 custom exclusions and directory-tree previews with example output.
 
+## URL query utilities
+
+See the [URL query guide](docs/url-query-utilities.md) for repeated filters,
+blank values, updates and removals with a visual round-trip example.
+
 ## Development
 
 ```bash

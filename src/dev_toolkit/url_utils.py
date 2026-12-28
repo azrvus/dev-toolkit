@@ -6,13 +6,13 @@ __all__ = ["add_query_params", "parse_query_params", "remove_query_params"]
 
 
 def parse_query_params(url: str) -> dict[str, str]:
-    """Extract query parameters from a URL string into a dictionary."""
+    """Extract query values, retaining blanks and the last value for repeated keys."""
     parsed = urlparse(url)
     return dict(parse_qsl(parsed.query, keep_blank_values=True))
 
 
 def add_query_params(url: str, params: dict[str, str]) -> str:
-    """Add or update query parameters on a given URL."""
+    """Replace supplied query keys; preserve all unrelated pairs and blank values."""
     parsed = urlparse(url)
     query_params = [
         (key, value)
@@ -27,7 +27,7 @@ def add_query_params(url: str, params: dict[str, str]) -> str:
 
 
 def remove_query_params(url: str, keys_to_remove: list[str]) -> str:
-    """Remove specific query parameters from a URL string."""
+    """Remove all occurrences of selected keys, retaining other query pairs."""
     parsed = urlparse(url)
     excluded = set(keys_to_remove)
     query_params = [
