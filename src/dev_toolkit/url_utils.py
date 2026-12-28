@@ -14,8 +14,12 @@ def parse_query_params(url: str) -> dict[str, str]:
 def add_query_params(url: str, params: dict[str, str]) -> str:
     """Add or update query parameters on a given URL."""
     parsed = urlparse(url)
-    query_params = dict(parse_qsl(parsed.query, keep_blank_values=True))
-    query_params.update(params)
+    query_params = [
+        (key, value)
+        for key, value in parse_qsl(parsed.query, keep_blank_values=True)
+        if key not in params
+    ]
+    query_params.extend(params.items())
 
     new_query = urlencode(query_params)
     new_parts = parsed._replace(query=new_query)
