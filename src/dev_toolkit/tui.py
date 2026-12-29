@@ -20,6 +20,7 @@ from textual.widgets import Footer, Input, Static, TabbedContent, TabPane
 from ._version import __version__
 from .analytics import git_activity
 from .jsonl import validate_jsonl
+from .lagoon import Lagoon
 from .path_utils import find_files, get_tree
 from .recap import MONTHS
 
@@ -94,7 +95,7 @@ def overview(year, metrics, months):
     cards.add_row(*cells)
     layout.add_row(
         Text(
-            f"\n  Monthly commits    ·    {year} UTC    ·    HEAD\n",
+            f"\n  Monthly commits    ·    {year} UTC    ·    HEAD",
             style="bold #e5e6fa",
         )
     )
@@ -175,8 +176,8 @@ class Workspace(App):
     Input { border: round #393c58; background: #191c2b; padding: 0 1; }
     Input:focus { border: round #80dfff; background: #20233a; }
     .label { color: #b7bde0; text-style: bold; margin-bottom: 1; }
-    VerticalScroll { background: #191c2b; padding: 1 2; scrollbar-size: 1 1; }
-    #home VerticalScroll { background: #10111b; padding: 0; }
+    Lagoon { height: auto; min-height: 100%; }
+    VerticalScroll { background: #10111b; padding: 0; scrollbar-size: 1 1; }
     #result, #matches { color: #92e8dc; }
     Footer { background: #1b1d2d; }
     """
@@ -202,7 +203,7 @@ class Workspace(App):
                     markup=False,
                 )
                 with VerticalScroll():
-                    yield Static(id="summary", markup=False)
+                    yield Lagoon(id="summary", markup=False)
             with TabPane("Files", id="files"):
                 yield Static(
                     "Directory and optional glob  ·  Enter to preview or search",
@@ -211,7 +212,7 @@ class Workspace(App):
                 yield Input(".", id="root", placeholder="Directory")
                 yield Input(id="glob", placeholder="Blank for tree or e.g. *.py")
                 with VerticalScroll():
-                    yield Static(id="matches", markup=False)
+                    yield Lagoon(id="matches", markup=False)
             with TabPane("JSONL", id="dataset"):
                 yield Static(
                     "Local dataset  ·  Enter to check structure and fields",
@@ -222,11 +223,11 @@ class Workspace(App):
                     id="keys", placeholder="Required keys, e.g. prompt, expected"
                 )
                 with VerticalScroll():
-                    yield Static(id="result", markup=False)
+                    yield Lagoon(id="result", markup=False)
             with TabPane("Diagnostics", id="system"):
                 yield Static("Runtime and local tools", classes="label")
                 with VerticalScroll():
-                    yield Static(id="health", markup=False)
+                    yield Lagoon(id="health", markup=False)
         yield Footer()
 
     def on_mount(self):
@@ -234,11 +235,15 @@ class Workspace(App):
         if self.still:
             self.animation_level = "none"
         else:
-            self.set_interval(0.08, self.tick_brand, repeat=30)
+            self.set_interval(0.16, self.tick_brand)
         self.action_refresh_data()
 
     def tick_brand(self):
-        self.paint_header()
+        if self.frame % 2 == 0:
+            self.paint_header()
+        for scene in self.query(Lagoon):
+            if scene.region.area and scene.size.height <= scene.parent.size.height:
+                scene.refresh()
         self.frame += 1
 
     def paint_header(self):

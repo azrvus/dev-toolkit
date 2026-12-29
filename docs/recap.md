@@ -10,6 +10,8 @@ dev-toolkit recap --year 2026 --html activity.html
 
 ## Keyboard tour
 
+The background fades into unused space beside and below results. A koi and small fish swim when space allows. Use `dev-toolkit tui --no-motion` to freeze the scene.
+
 Use F1–F4 or click the tabs. Tab and Shift+Tab move focus. Ctrl+R refreshes the dashboard and diagnostics. Ctrl+Q quits. Use `--no-motion` after either command to skip terminal animation.
 
 - **F1 Overview** reads the current directory's Git history for the current UTC year. The twelve tiles show monthly totals from January to December. Brighter colors indicate busier months. Narrow windows switch to a list.

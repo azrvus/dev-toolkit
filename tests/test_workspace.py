@@ -74,3 +74,30 @@ def test_ribbon_cells_and_resize():
             assert app.frame == 1
 
     asyncio.run(run())
+
+
+def test_lagoon_uses_free_space():
+    pytest.importorskip("textual")
+    from dev_toolkit.lagoon import Lagoon, shoal
+    from dev_toolkit.tui import Workspace
+
+    assert not shoal(90, 2, 0)
+    assert shoal(50, 3, 0)
+    assert shoal(90, 8, 0) != shoal(90, 8, 10)
+
+    async def run():
+        app = Workspace(no_motion=True)
+        async with app.run_test(size=(90, 30)) as pilot:
+            await pilot.press("f3")
+            result = app.query_one("#result", Lagoon)
+            result.update("1 · missing key 日本語\n2 · invalid object")
+            await pilot.pause()
+            first = result.render_line(0)
+            assert first.text.startswith("1 · missing key 日本語")
+            assert first.cell_length == result.size.width
+            assert "▀" in result.render_line(4).text
+            result.update("complete line " * 100)
+            await pilot.pause()
+            assert "▀" not in result.render_line(0).text
+
+    asyncio.run(run())
