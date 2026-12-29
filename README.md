@@ -15,9 +15,9 @@ Explore a project from your terminal, check a dataset without printing its recor
 
 ![Pulse showing two validation errors for the included invalid dataset](docs/assets/pulse.svg)
 
-*Pulse in Mono, checking the included invalid dataset.*
+*Aurora with Files and JSONL open over a live shell.*
 
-Pulse opens a live shell inside the desktop on macOS and Linux. Drag the title bar to float it, resize from the lower-right corner or click **Dock**. Use **Ctrl+B** for the sidebar, **Ctrl+T** to focus the shell, **Ctrl+Y** for themes and **Ctrl+K** for commands. **Python** opens a separate session with the library loaded as `dt`.
+On macOS and Linux, the terminal fills the desktop. Click a sidebar tile to open a tool, drag its colored title bar to move it and resize from the lower-right corner. **Ctrl+T** hides all windows and restores them on the next press. Use **Ctrl+B** for the sidebar, **Ctrl+Y** for themes and **Ctrl+K** for commands. **Python** opens a separate session with the library loaded as `dt`.
 
 From a checkout of this branch, run
 

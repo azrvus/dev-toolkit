@@ -5,7 +5,7 @@ import pytest
 
 def test_workspace(monkeypatch, tmp_path):
     pytest.importorskip("textual")
-    from textual.widgets import Input, Static, TabbedContent
+    from textual.widgets import Input, Static
 
     from dev_toolkit.tui import Workspace
 
@@ -31,7 +31,7 @@ def test_workspace(monkeypatch, tmp_path):
             message = str(app.query_one("#result", Static).content)
             assert "expected" in message and "secret" not in message
             await pilot.press("f4")
-            assert app.query_one(TabbedContent).active == "system"
+            assert app.stack[-1] == "system"
             assert "Python" in str(app.query_one("#health", Static).content)
             await pilot.press("f1", "ctrl+r")
             assert app.frame == 1
@@ -79,7 +79,7 @@ def test_ascii_orbit_and_compact_layout():
 
 def test_command_switching():
     pytest.importorskip("textual")
-    from textual.widgets import Input, TabbedContent
+    from textual.widgets import Input
 
     from dev_toolkit.tui import Workspace
 
@@ -99,11 +99,11 @@ def test_command_switching():
                 assert app.focused == cmd
                 cmd.value = "/" + name
                 await pilot.press("enter")
-                assert app.query_one(TabbedContent).active == tab
+                assert app.stack[-1] == tab
             await pilot.press("ctrl+k")
             cmd.value = "/unknown"
             await pilot.press("enter")
-            assert app.query_one(TabbedContent).active == "home"
+            assert app.stack[-1] == "home"
             assert cmd.placeholder.startswith("Try")
             await pilot.press("escape")
             assert app.focused != cmd
@@ -113,7 +113,7 @@ def test_command_switching():
 
 def test_desktop_library_and_theme():
     pytest.importorskip("textual")
-    from textual.widgets import Input, Static, TabbedContent
+    from textual.widgets import Input, Static
 
     from dev_toolkit.tui import Workspace
 
@@ -121,21 +121,21 @@ def test_desktop_library_and_theme():
         app = Workspace(no_motion=True)
         async with app.run_test(size=(88, 28)) as pilot:
             await pilot.click("#palette")
-            assert app.palette == "Aurora"
-            await pilot.press("ctrl+y")
             assert app.palette == "Ember"
+            await pilot.press("ctrl+y")
+            assert app.palette == "Mono"
             await pilot.press("ctrl+k")
             cmd = app.query_one("#command", Input)
             cmd.value = "/theme mono"
             await pilot.press("enter", "f5")
             assert app.palette == "Mono"
-            assert app.query_one(TabbedContent).active == "library"
+            assert app.stack[-1] == "library"
             assert app.focused.id == "search"
             app.focused.value = "dt.slugify"
             await pilot.pause()
             listing = app.query_one("#catalog", Static).content.plain
             assert "dt.slugify(" in listing and "dt.is_email" not in listing
-            assert not app.query_one("#wipe").display
+            assert app.query_one("#" + app.stack[-1]).step == 10
 
     asyncio.run(run())
 
@@ -155,7 +155,7 @@ def test_click_transition():
             await pilot.press("ctrl+b", "ctrl+b")
             await pilot.pause(0.45)
             assert app.query_one("#sidebar").region.x == 0
-            assert not app.query_one("#wipe").display
+            assert app.query_one("#" + app.stack[-1]).step == 10
 
     asyncio.run(run())
 

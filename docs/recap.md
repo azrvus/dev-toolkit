@@ -10,7 +10,7 @@ dev-toolkit recap --year 2026 --html activity.html
 
 ## Desktop
 
-Pulse opens in **Mono**. Click the current theme name or press Ctrl+Y to cycle through Mono, Aurora and Ember. You can also enter `/theme aurora`, `/theme ember` or `/theme mono` in the command bar. Themes last for the current session. Tab changes reveal the next view with a short ASCII sweep. The animated header hides in small windows. Use `dev-toolkit tui --no-motion` to disable motion.
+Pulse opens in **Aurora**. Each tool has its own color tile and matching window title. Click the current theme name or press Ctrl+Y to cycle through Mono, Aurora and Ember. You can also enter `/theme aurora`, `/theme ember` or `/theme mono` in the command bar. Themes last for the current session. Windows unfold with an ASCII trail. The animated sidebar artwork hides in short terminals. Use `dev-toolkit tui --no-motion` to disable motion.
 
 ### Embedded terminal (macOS and Linux)
 
@@ -18,11 +18,11 @@ The terminal starts in the current directory and takes keyboard focus. It uses a
 
 | Action | Mouse or keyboard |
 | --- | --- |
-| Collapse or open navigation | Top-left menu or Ctrl+B. Below 58 columns use the tabs or F1–F5. |
-| Move or resize | Drag the terminal title bar or drag the lower-right triangle inward. Click Dock to reset. |
+| Collapse or open navigation | Top-left menu or Ctrl+B. Below 58 columns use Ctrl+K or F1–F5. |
+| Move or resize | Drag any tool by its title bar or resize it with the triangle in its lower-right corner. Click an exposed window to bring it forward. |
 | Maximize or restore | Square button or Ctrl+G |
-| Hide or restore | Minus button or Ctrl+N. The process continues running. |
-| Return to your shell | Terminal in the sidebar, Shell, Ctrl+T or `/shell` |
+| Minimize | Minus button or Ctrl+N. Reopen the tool from the sidebar with its contents and position intact. |
+| Show desktop | Ctrl+T hides all tools and focuses the shell. Press it again to restore the group. Click the shell to type without hiding windows. |
 | Use Python | Python or `/python`. Try `dt.slugify("Hello Desktop")`. |
 | Scroll back | Mouse wheel or Shift+PageUp and Shift+PageDown |
 | End one session | `exit` in the shell or `exit()` in Python. Enter restarts an ended session. |
@@ -33,7 +33,7 @@ Use a mouse-enabled terminal for dragging. The embedded emulator handles standar
 
 Press Ctrl+K and enter `/home`, `/files`, `/jsonl`, `/health` or `/library`. Escape clears the command and returns focus to the active tool.
 
-Use F1–F5 or click the sidebar or tabs. Outside the terminal, Tab and Shift+Tab move focus. Ctrl+R refreshes the dashboard and diagnostics. Ctrl+Q quits. Use `--no-motion` after either command to skip terminal animation.
+Use F1–F5 or click the sidebar tiles. Outside the terminal, Tab and Shift+Tab move focus. Ctrl+R refreshes the dashboard and diagnostics. Ctrl+Q quits. Use `--no-motion` after either command to skip terminal animation.
 
 - **F1 Overview** reads the current directory's Git history for the current UTC year. Monthly totals run from January to December and wrap in narrow windows.
 - **F2 Files** accepts a directory and an optional glob. Press Enter with a blank glob for a shallow tree, or enter `*.py` for up to 100 recursive matches. The [filesystem exclusions](filesystem-utilities.md) apply.

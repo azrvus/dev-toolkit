@@ -11,11 +11,11 @@ from typing import ClassVar
 from rich.table import Table
 from rich.text import Text
 from textual import work
-from textual.app import App, ComposeResult
+from textual.app import App
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
-from textual.widgets import Button, Input, Static, TabbedContent, TabPane
+from textual.widgets import Button, Input, Static
 
 from ._version import __version__
 from .analytics import git_activity
@@ -126,17 +126,26 @@ def validate(path, fields):
     return output
 
 
+TOOLS = {
+    "terminal": ("Terminal", ">_", "#6be5c4"),
+    "home": ("Overview", "//", "#bdabff"),
+    "files": ("Files", "~/", "#ffd486"),
+    "dataset": ("JSONL", "{}", "#74c8ff"),
+    "system": ("Health", "++", "#ff92b3"),
+    "library": ("Library", "[]", "#91e19d"),
+    "python": ("Python", "py", "#ffa677"),
+}
+
+
 class Handle(Static):
     origin = None
 
     def on_mouse_down(self, event):
         if event.button == 1:
             self.capture_mouse()
-            self.origin = (
-                event.screen_x,
-                event.screen_y,
-                self.app.query_one("#window").region,
-            )
+            win = self.parent.parent
+            self.app.raise_window(win.id)
+            self.origin = (event.screen_x, event.screen_y, win.region)
             event.stop()
 
     def on_mouse_move(self, event):
@@ -144,16 +153,14 @@ class Handle(Static):
             return
         x, y, box = self.origin
         dx, dy = event.screen_x - x, event.screen_y - y
-        if self.id == "grip":
-            self.app.place(box.x, box.y, box.width + dx, box.height + dy)
+        win = self.parent.parent
+        if win.zoomed:
+            return
+        if self.has_class("grip"):
+            win.box = (box.x, box.y, box.width + dx, box.height + dy)
         else:
-            # Free horizontal space when lifting a full-width dock.
-            width = box.width
-            if self.app.mode == "dock" and width >= 64:
-                width = max(x - box.x + 3, round(width * 0.82))
-            elif self.app.mode == "float":
-                width = self.app.query_one("#window").region.width
-            self.app.place(box.x + dx, box.y + dy, width, box.height)
+            win.box = (box.x + dx, box.y + dy, box.width, box.height)
+        self.app.position(win)
         event.stop()
 
     def on_mouse_up(self):
@@ -161,314 +168,336 @@ class Handle(Static):
         self.release_mouse()
 
 
+class ToolWindow(Vertical):
+    box = None
+    zoomed = False
+    step = 10
+
+    def on_mouse_down(self, event):
+        self.app.raise_window(self.id)
+
+    def on_descendant_focus(self, event):
+        if self.display:
+            self.app.raise_window(self.id)
+
+    def compose(self):
+        name, mark, _ = TOOLS[self.id]
+        with Horizontal(classes="bar"):
+            yield Handle(f" {mark}   {name}", id="drag-" + self.id, classes="drag")
+            yield Button("−", id="hide-" + self.id, tooltip="Minimize")
+            yield Button("□", id="zoom-" + self.id, tooltip="Maximize or restore")
+        with Vertical(classes="body"):
+            if self.id == "home":
+                with VerticalScroll():
+                    yield Static(id="summary", markup=False)
+            elif self.id in ("files", "dataset"):
+                files = self.id == "files"
+                with Horizontal(classes="field"):
+                    yield Static("Directory" if files else "File")
+                    yield Input(
+                        "." if files else "",
+                        id="root" if files else "path",
+                        placeholder="Path to a .jsonl file",
+                    )
+                with Horizontal(classes="field"):
+                    yield Static("Pattern" if files else "Required")
+                    yield Input(
+                        id="glob" if files else "keys",
+                        placeholder="*.py   or blank for a tree"
+                        if files
+                        else "prompt, expected",
+                    )
+                with VerticalScroll():
+                    yield Static(
+                        "Press Enter to preview files."
+                        if files
+                        else "Press Enter to validate locally.",
+                        id="matches" if files else "result",
+                        markup=False,
+                    )
+            elif self.id == "system":
+                with VerticalScroll():
+                    yield Static(id="health", markup=False)
+            elif self.id == "library":
+                with Horizontal(classes="field"):
+                    yield Static("Search")
+                    yield Input(id="search", placeholder="Find a function or class")
+                with VerticalScroll():
+                    yield Static(catalog(""), id="catalog", markup=False)
+            elif self.id == "python":
+                yield Console(id="repl", markup=False)
+        with Horizontal(classes="bottom"):
+            yield Static("  Ctrl G  Zoom    Ctrl N  Hide", classes="keys")
+            yield Handle("◢ ", classes="grip", id="grip-" + self.id)
+
+
 class WorkspaceScreen(Screen):
     def on_resize(self):
-        if self.query("#window"):
+        if self.query("#status"):
             self.app.layout_desktop()
 
 
 class Workspace(App):
     BINDINGS: ClassVar = [
-        Binding("f5", "panel('library')", "Library", priority=True),
-        Binding("ctrl+t", "terminal", "Shell", priority=True),
-        Binding("ctrl+y", "cycle", "Theme", priority=True),
-        Binding("f1", "panel('home')", "Home", priority=True),
-        Binding("f2", "panel('files')", "Files", priority=True),
-        Binding("f3", "panel('dataset')", "JSONL", priority=True),
-        Binding("f4", "panel('system')", "Health", priority=True),
-        ("ctrl+r", "refresh_data", "Refresh"),
-        Binding("ctrl+q", "quit", "Quit", priority=True),
-        Binding("ctrl+b", "sidebar", "Sidebar", priority=True),
-        Binding("ctrl+g", "maximize", "Zoom", priority=True),
-        Binding("ctrl+n", "minimize", "Hide", priority=True),
-        Binding("ctrl+k", "command", "Command", priority=True),
+        *[
+            Binding(f"f{i}", f"panel('{name}')", name, priority=True)
+            for i, name in enumerate(ROUTES.values(), 1)
+        ],
+        *[
+            Binding("ctrl+" + key, action, action, priority=True)
+            for key, action in {
+                "b": "sidebar",
+                "k": "command",
+                "y": "cycle",
+                "t": "terminal",
+                "g": "maximize",
+                "n": "minimize",
+                "q": "quit",
+            }.items()
+        ],
         ("escape", "back", "Back"),
+        ("ctrl+r", "refresh_data", "Refresh"),
     ]
     CSS = """
-    Screen { background: #090909; color: #f2f2f2;  }
-    Screen { layers: desk transition window side; }
-    #desk { layer: desk; }
-    #sidebar { layer: side; position: absolute; width: 18; height: 100%; background: #151515; padding: 1; }
-    #sidebar Button { width: 100%; text-align: left; background: transparent; color: #bbbbbb; margin-bottom: 1; }
-    #sidebar Button:hover, #sidebar Button.selected { background: white; color: black; }
-    #sidebar .group { height: 2; padding-left: 1; color: #888888; }
-    #sidebar #word { height: 3; padding-left: 1; text-style:bold; }
-    #window { layer: window; position: absolute; background: #111111; }
-    #titlebar { height: 1; background: #303030; }
-    #titlebar Button { min-width: 3; background: transparent; color: white; }
-    #titlebar Button:hover { background: white; color: black; }
-    #drag { width: 1fr; height: 1; text-style: bold; padding-left: 1; }
-    #foot { height: 1; background: #191919; color: #aaa; }
-    #foot Static { width: 1fr; }
-    #foot #grip { width: 6; text-align: right; color: white; }
-    Console { height: 1fr; width: 1fr; padding: 0 1; background: #101010; }
-    #repl { display: none; }
-    Screen.aurora #sidebar { background: #141524; }
-    Screen.aurora #titlebar { background: #453977; }
-    Screen.aurora #sidebar Button.selected { background: #87e7de; }
-    Screen.aurora Console { background: #0d1020; }
-    Screen.ember #sidebar { background: #221714; }
-    Screen.ember #titlebar { background: #7d3929; }
-    Screen.ember #sidebar Button.selected { background: #ffb57b; }
-    Screen.ember Console { background: #170e0b; }
-    Screen.expanded Tabs { display: none; }
-    Screen.compact .field { margin-bottom: 0; }
-    Screen.compact .heading { margin-bottom: 0; }
-    Screen.compact #hint { display: none; }
-
-    #rail #palette { width: 12; }
-    #rail #menu { min-width: 4; }
-
-    #wipe { layer: transition; position: absolute; display: none; background: #090909; }
-    #rail { height: 1; background: #181818; }
-    #rail Static { width: 1fr; padding-left: 1; text-style: bold; }
-    Button, Button:focus, Button:hover, Button.-active {
-        height: 1; min-width: 8; width: auto; border: none; padding: 0 1;
-        background: #181818; color: #eeeeee; text-style: none;
-    }
-    Button:hover, Button:focus { background: #ffffff; color: #090909; }
-    Screen.aurora Tab.-active { background: #bbaaff; color: #101018; }
-    Screen.aurora #commandbar:focus-within { background: #282338; }
-    Screen.aurora .heading { color: #8fe5dc; }
-    Screen.ember Tab.-active { background: #ffb577; color: #100c08; }
-    Screen.ember #commandbar:focus-within { background: #362720; }
-    Screen.ember .heading { color: #ffbd91; }
-    #desk { width: 100%; padding: 0 2; }
-    #brand { height: 5; margin: 1 0; }
-    #identity { width: 1fr; height: 5; padding-top: 1; }
-    #orbit { width: 31; height: 5; }
-    Screen.compact #brand { height: 2; margin: 0; }
-    Screen.compact #identity { height: 2; padding: 0; }
+    Screen { background: #0c0e14; color: #ecedf6; }
+    #desktop { layer: base; width: 100%; height: 100%; }
+    #rail { height: 1; background: #1b1e2a; }
+    #caption { width: 1fr; padding-left: 1; }
+    Button, Button:focus, Button.-active { height: 1; min-width: 4; width: auto; border: none; padding: 0 1; background: transparent; color: #edeff7; }
+    Button:hover { color: black; background: #efeff4; }
+    #palette { width: 13; }
+    #sidebar { width: 21; height: 100%; background: #151822; padding: 1; }
+    #word { height: 3; padding-left: 1; text-style: bold; }
+    #sidebar Button { width: 100%; text-align: left; content-align: left middle; margin-bottom: 1; padding: 0 1; }
+    #sidebar Button:hover, #sidebar Button:focus { background: #343948; color: white; }
+    #sidebar Button.selected { background: #282d3b; text-style: bold; }
+    .section { height: 2; padding-left: 1; color: #969daf; }
+    #space { height: 1fr; }
+    #orbit { height: 5; }
     Screen.compact #orbit { display: none; }
-    Screen.compact #identity { height: 1; }
-    Screen.compact #rail #caption { width: 1fr; }
-    Screen.compact #brand { height: 1; }
-    Screen.middle #brand { height: 5; margin: 0; }
-    Screen.middle #orbit { display: block; }
-    Screen.middle #identity { padding-top: 1; height: 4; }
-    Screen.narrow #sidebar Button { margin-bottom: 0; }
-    Screen.narrow #sidebar .group { height: 1; }
-    Screen.narrow #sidebar #word { height: 2; }
-    Screen.aurora, Screen.aurora #wipe { background: #0d0f1b; }
-    Screen.ember, Screen.ember #wipe { background: #180f0d; }
-    Screen.aurora #rail, Screen.aurora #rail Button { background: #22233e; }
-    Screen.ember #rail, Screen.ember #rail Button { background: #35221b; }
-    Screen.aurora #foot { background: #21223a; }
-    Screen.ember #foot { background: #30201b; }
-    Screen.aurora .field { background: #1d2036; }
-    Screen.ember .field { background: #302320; }
-
-    Screen.compact #desk { padding: 0 1; }
-    Screen.compact TabPane { padding: 1 0 0 0; }
-    TabbedContent, ContentSwitcher { height: 1fr; }
-    TabPane { padding: 2 0 0 0; height: 1fr; }
-    Tabs { height: 1; }
-    Tabs Underline { display: none; }
-    Tab { background: #090909; color: #aaaaaa; padding: 0 1; }
-    Tab.-active { background: #ffffff; color: #080808; text-style: bold; }
-    Tab:hover { background: #282828; }
-    .heading { text-style: bold; margin-bottom: 1; }
-    .field { height: 1; background: #181818; margin-bottom: 1; }
-    .field:focus-within { background: #222222; }
-    .field Static { width: 12; padding-left: 1; color: #bbbbbb; }
-    Input, Input:focus { height: 1; width: 1fr; border: none; background: transparent; padding: 0 1; }
-    Input > .input--placeholder { color: #999999; }
-    Input > .input--cursor { background: #ffffff; color: #090909; }
+    Screen.compact #sidebar Button { margin-bottom: 0; }
+    Screen.compact .section { height: 1; }
+    Screen.compact #word { height: 2; }
+    #pty { background: #0c0e14; padding: 0 1; }
+    Console { width: 1fr; height: 1fr; }
+    #status { height: 1; background: #1b1e2a; color: #c2c6d6; }
+    #command { display: none; }
+    ToolWindow { position: absolute; display: none; background: #1b1e29; }
+    .bar, .bottom { height: 1; }
+    .bar Button { min-width: 5; width: 5; padding: 0; color: #111318; text-style: bold; }
+    .bar Button:hover { background: white 45%; }
+    .drag { width: 1fr; color: #101116; text-style: bold; }
+    .body { padding: 1 2 0 2; height: 1fr; }
+    #python .body { padding: 0 1; }
+    .bottom { background: #252937; }
+    .keys { width: 1fr; color: #bcc1cf; }
+    .grip { width: 6; text-align: right; }
+    .field { height: 1; margin-bottom: 1; background: #10121a; }
+    .field:focus-within { background: #2e3446; }
+    .field Static { width: 11; padding-left: 1; color: #c6c9d8; }
+    Input, Input:focus { border: none; width: 1fr; padding: 0 1; height: 1; background: transparent; }
+    Input > .input--placeholder { color: #a6abbb; }
     VerticalScroll { scrollbar-size: 1 1; }
-    #commandbar { height: 3; background: #191919; padding: 1; }
-    #commandbar:focus-within { background: #222222; }
-    #commandbar Static { width: 2; color: #ffffff; text-style: bold; }
-    #hint { height: 1; margin: 1 0; color: #aaaaaa; }
-    Screen.compact #hint { margin: 0; }
-    Screen.compact #commandbar { height: 1; padding: 0; }
+    Screen.mono, Screen.mono #pty { background: #090909; }
+    Screen.mono #sidebar, Screen.mono .field { background: #161616; }
+    Screen.mono ToolWindow, Screen.mono #rail, Screen.mono #status, Screen.mono .bottom { background: #242424; }
+    Screen.ember #pty { background: #180f0d; }
+    Screen.ember #sidebar, Screen.ember .field { background: #241817; }
+    Screen.ember ToolWindow, Screen.ember #rail, Screen.ember #status, Screen.ember .bottom { background: #382522; }
     """
 
     def __init__(self, no_motion=False):
         super().__init__()
         self.still = no_motion
         self.frame = 0
+        self.palette = "Aurora"
         self.requests = {}
-        self.palette = "Mono"
-        self.transition_id = 0
+        self.stack = []
         self.sidebar_open = True
-        self.mode = "dock"
-        self.last_mode = "dock"
-        self.session = "shell"
-        self.floating = None
+        self.transition_id = 0
+        self.saved = []
 
     def get_default_screen(self):
         return WorkspaceScreen()
 
-    def compose(self) -> ComposeResult:
-        with Vertical(id="desk"):
+    def compose(self):
+        with Vertical(id="desktop"):
             with Horizontal(id="rail"):
-                yield Button("|||", id="menu")
+                yield Button("|||", id="menu", tooltip="Toggle sidebar")
                 yield Static(
-                    "  " + (Path.cwd().name or "/"), id="caption", markup=False
+                    "  Terminal    /    " + (Path.cwd().name or "/"),
+                    id="caption",
+                    markup=False,
                 )
-                yield Button("Shell", id="shell")
-                yield Button("Python", id="python")
-                yield Button("Mono  ▾", id="palette", tooltip="Change theme · Ctrl+Y")
-            with Horizontal(id="brand"):
-                title = Text("◢  ", style="bold white")
-                title.append("Dev Toolkit", style="bold #f7f7fa")
-                title.append("\n   Local workspace", style=MUTED)
-                yield Static(title, id="identity")
-                yield Static(id="orbit")
-            with TabbedContent():
-                with TabPane("Overview", id="home"), VerticalScroll():
-                    yield Static(id="summary", markup=False)
-                with TabPane("Files", id="files"):
-                    yield Static("Explore files", classes="heading")
-                    with Horizontal(classes="field"):
-                        yield Static("Directory")
-                        yield Input(".", id="root")
-                    with Horizontal(classes="field"):
-                        yield Static("Pattern")
-                        yield Input(
-                            id="glob", placeholder="*.py   or leave blank for a tree"
-                        )
-                    with VerticalScroll():
-                        yield Static(
-                            "Press Enter to preview files.", id="matches", markup=False
-                        )
-                with TabPane("JSONL", id="dataset"):
-                    yield Static("Validate a dataset", classes="heading")
-                    with Horizontal(classes="field"):
-                        yield Static("File")
-                        yield Input(id="path", placeholder="Path to a .jsonl file")
-                    with Horizontal(classes="field"):
-                        yield Static("Required")
-                        yield Input(id="keys", placeholder="prompt, expected")
-                    with VerticalScroll():
-                        yield Static(
-                            "Press Enter to check this file locally.",
-                            id="result",
-                            markup=False,
-                        )
-                with TabPane("Health", id="system"), VerticalScroll():
-                    yield Static("Local diagnostics", classes="heading")
-                    yield Static(id="health", markup=False)
-                with TabPane("Library", id="library"):
-                    with Horizontal(classes="field"):
-                        yield Static("Search")
-                        yield Input(
-                            id="search",
-                            placeholder="Find a tool, then open Python to use dt",
-                        )
-                    with VerticalScroll():
-                        yield Static(catalog(""), id="catalog", markup=False)
-            with Horizontal(id="commandbar"):
-                yield Static(">")
-                yield Input(
-                    id="command",
-                    placeholder="/home   /files   /jsonl   /health   /library",
-                )
-            yield Static(
-                "Ctrl K  Commands    Ctrl T  Shell    Ctrl Y  Theme    Ctrl Q  Quit",
-                id="hint",
+                yield Button("Commands", id="commands")
+                yield Button("Aurora  ▾", id="palette")
+            with Horizontal(id="space"):
+                with Vertical(id="sidebar"):
+                    yield Static("◢   P U L S E", id="word")
+                    for key, (name, _, _) in TOOLS.items():
+                        if key == "home":
+                            yield Static("TOOLS", classes="section")
+                        yield Button(name, id="nav-" + key)
+                    yield Static(id="orbit")
+                yield Console(id="pty", markup=False)
+            yield Input(
+                id="command",
+                placeholder="/home   /files   /jsonl   /health   /library   /python",
             )
-
-        yield Static(id="wipe", markup=False)
-        with Vertical(id="sidebar"):
-            yield Static("  //  PULSE", id="word")
-            yield Static("WORKSPACE", classes="group")
-            yield Button(">_  Terminal", id="nav-terminal")
-            yield Button("()  Python", id="nav-python")
-            yield Static("TOOLS", classes="group")
-            for key, label in zip(
-                ROUTES, ["Overview", "Files", "JSONL", "Health", "Library"]
-            ):
-                yield Button(label, id="nav-" + key)
-        with Vertical(id="window"):
-            with Horizontal(id="titlebar"):
-                yield Handle("Terminal", id="drag")
-                yield Button("Dock", id="dock")
-                yield Button("−", id="minimize")
-                yield Button("□", id="maximize")
-            yield Console(id="pty", markup=False)
-            yield Console(id="repl", markup=False)
-            with Horizontal(id="foot"):
-                yield Static("  Ctrl B  Sidebar     Ctrl G  Zoom     Ctrl N  Hide")
-                yield Handle("  ◢ ", id="grip")
+            yield Static(id="status")
+        for key in list(TOOLS)[1:]:
+            yield ToolWindow(id=key)
 
     def on_mount(self):
-        self.sidebar_open = self.size.width >= 78 and self.size.height >= 22
+        self.sidebar_open = self.size.width >= 66
         self.layout_desktop()
+        self.set_palette(self.palette)
         self.tick_brand()
         if self.still:
             self.animation_level = "none"
         else:
             self.set_interval(0.09, self.tick_brand)
         self.action_refresh_data()
-        self.action_terminal()
+        self.query_one("#pty").focus()
 
     def tick_brand(self):
         if not self.query("#orbit"):
             return
         mark = self.query_one("#orbit", Static)
-        if mark.display:
-            mark.update(orbit(self.frame, self.palette))
+        if mark.display and self.sidebar_open:
+            art = orbit(self.frame, self.palette)
+            mark.update(Text("\n").join([line[6:25] for line in art.split("\n")]))
         self.frame += 1
 
-    def on_button_pressed(self, event: Button.Pressed):
-        key = event.button.id
-        if key == "palette":
-            self.action_cycle()
-        elif key in ("shell", "python", "nav-terminal", "nav-python"):
-            self.action_terminal(key.endswith("python"))
-        elif key.startswith("nav-"):
-            self.action_panel(ROUTES[key[4:]])
-        elif key == "menu":
-            self.action_sidebar()
-        elif key == "dock":
-            self.mode = "dock"
-            self.layout_desktop()
-            self.active_console().focus()
-        elif key in ("minimize", "maximize"):
-            getattr(self, "action_" + key)()
-
-    def active_console(self):
-        return self.query_one("#pty" if self.session == "shell" else "#repl", Console)
-
-    def layout_desktop(self):
-        w, h = self.size
-        side = 18 if self.sidebar_open and w >= 58 else 0
-        self.query_one("#sidebar").display = bool(side)
-        self.screen.set_class(bool(side), "expanded")
-        win = self.query_one("#window")
-        win.display = self.mode != "hidden"
-        width = w - side
-        height = max(5, round(h * 0.42))
-        if self.mode == "max":
-            height = max(3, h - 1)
-        x, y = side, h - height
-        if self.mode == "float" and self.floating:
-            x, y, width, height = self.floating
-            width = min(max(34, width), w - side)
-            height = min(max(5, height), h - 1)
-            x = min(max(side, x), w - width)
-            y = min(max(1, y), h - height)
-        win.styles.offset = (x, y)
-        win.styles.width = max(1, width)
-        win.styles.height = max(1, height)
-        bottom = height if self.mode == "dock" else 0
-        desk = self.query_one("#desk")
-        desk.styles.margin = (0, 0, bottom, side)
-        desk.styles.width = max(1, w - side)
-        desk.styles.height = max(1, h - bottom)
-        self.screen.set_class(w - side < 58 or h - bottom < 23, "compact")
-        self.screen.set_class(w - side >= 58 and 16 <= h - bottom < 23, "middle")
-        self.screen.set_class(h < 24, "narrow")
-        self.query_one("#drag", Handle).update(
-            ("›  Terminal" if self.session == "shell" else "›  Python  /  dt")
-            + ("     ·     drag to move" if width >= 64 else "")
+    def accent(self, key):
+        i = list(TOOLS).index(key)
+        return (
+            TOOLS[key][2]
+            if self.palette == "Aurora"
+            else THEMES[self.palette][3 - i % 3]
         )
 
-    def place(self, x, y, width, height):
-        self.mode = "float"
-        self.floating = (x, y, width, height)
-        self.layout_desktop()
+    def decorate(self):
+        self.screen.styles.layers = (
+            "base",
+            *self.stack,
+            *[key for key in list(TOOLS)[1:] if key not in self.stack],
+        )
+        top = self.stack[-1] if self.stack else "terminal"
+        for key, (name, mark, _) in TOOLS.items():
+            color = self.accent(key)
+            button = self.query_one("#nav-" + key, Button)
+            label = Text().append(f" {mark} ", style=f"bold #101116 on {color}")
+            label.append("  " + name.ljust(8), style="#f4f4fa")
+            if key in self.stack:
+                label.append("•", style=color)
+            else:
+                label.append(" ")
+            button.label = label
+            button.set_class(key == top, "selected")
+            if key != "terminal":
+                win = self.query_one("#" + key)
+                win.styles.layer = key
+                win.query_one(".bar").styles.background = color
+                win.query_one(".grip").styles.color = color
+        status = Text().append(
+            "  SHELL  ", style="bold #101116 on " + self.accent("terminal")
+        )
+        status.append(
+            "   ^B Sidebar    ^T Desktop    ^K Commands    ^Y Theme    ^Q Quit"
+        )
+        self.query_one("#status", Static).update(status)
+
+    def layout_desktop(self):
+        self.side = 21 if self.sidebar_open and self.size.width >= 58 else 0
+        self.query_one("#sidebar").display = bool(self.side)
+        self.screen.set_class(self.size.height < 27 or not self.side, "compact")
+        for key in self.stack:
+            self.position(self.query_one("#" + key))
+
+    def position(self, win):
+        width, height = self.size.width - self.side, max(1, self.size.height - 2)
+        x, y, w, h = win.box
+        if win.zoomed:
+            x, y, w, h = self.side, 1, width, height
+        w = min(width, max(34, w))
+        h = min(height, max(10, h))
+        x = max(self.side, min(x, self.size.width - w))
+        y = max(1, min(y, height + 1 - h))
+        win.styles.offset = (x, y)
+        win.styles.width = w
+        win.styles.height = max(2, round(h * (1 - (1 - win.step / 10) ** 3)))
+        name, mark, _ = TOOLS[win.id]
+        trail = "  " + ".:-=+*+=-:."[win.step :] if win.step < 10 else ""
+        win.query_one(".drag", Handle).update(f" {mark}   {name}{trail}")
+
+    def reveal(self, win):
+        if not win.display or win.step >= 10:
+            return
+        win.step += 1
+        self.position(win)
+        if win.step < 10:
+            self.set_timer(0.028, lambda: self.reveal(win))
+
+    def raise_window(self, key):
+        if key in self.stack and self.stack[-1] != key:
+            self.stack.remove(key)
+            self.stack.append(key)
+            self.decorate()
+
+    def action_panel(self, panel):
+        self.hide_command()
+        win = self.query_one("#" + panel, ToolWindow)
+        if panel not in self.stack:
+            self.saved = []
+            self.transition_id += 1
+            if win.box is None:
+                width = self.size.width - self.side
+                w = min(width, max(48, round(width * 0.69)))
+                h = min(18, max(11, self.size.height // 2))
+                i = len(self.stack) % 5
+                win.box = (
+                    max(self.side, self.size.width - w - 3 - i * 5),
+                    3 + i * 2,
+                    w,
+                    h,
+                )
+            self.stack.append(panel)
+            win.display = True
+            win.step = 10 if self.still or panel == "python" else 0
+            self.position(win)
+            self.reveal(win)
+            self.decorate()
+        self.raise_window(panel)
+        win.query_one(
+            "Console"
+            if panel == "python"
+            else "Input"
+            if panel in ("files", "dataset", "library")
+            else "VerticalScroll"
+        ).focus()
+
+    def hide_command(self):
+        self.query_one("#command").display = False
+        self.query_one("#status").display = True
+
+    def action_terminal(self, python=False):
+        if python:
+            self.action_panel("python")
+            return
+        self.hide_command()
+        if self.stack:
+            self.saved = self.stack.copy()
+            for key in self.stack:
+                self.query_one("#" + key).display = False
+            self.stack.clear()
+            self.decorate()
+        elif self.saved:
+            saved, self.saved = self.saved, []
+            for key in saved:
+                self.action_panel(key)
+            return
+        self.query_one("#pty").focus()
 
     def action_sidebar(self):
         self.sidebar_open = not self.sidebar_open
@@ -479,38 +508,35 @@ class Workspace(App):
     def slide_sidebar(self, step):
         if not self.sidebar_open or not self.query("#sidebar"):
             return
-        self.query_one("#sidebar").styles.offset = (-round(18 * (1 - step / 9) ** 3), 0)
+        self.query_one("#sidebar").styles.offset = (-round(21 * (1 - step / 9) ** 3), 0)
         if step < 9:
             self.set_timer(0.027, lambda: self.slide_sidebar(step + 1))
 
     def action_maximize(self):
-        if self.mode == "max":
-            self.mode = self.last_mode
-        else:
-            self.last_mode = self.mode if self.mode != "hidden" else "dock"
-            self.mode = "max"
-        self.layout_desktop()
-        self.active_console().focus()
+        if self.stack:
+            win = self.query_one("#" + self.stack[-1])
+            win.zoomed = not win.zoomed
+            self.position(win)
 
     def action_minimize(self):
-        if self.mode == "hidden":
-            self.action_terminal(self.session == "python")
-        else:
-            self.last_mode = self.mode if self.mode != "max" else "dock"
-            self.mode = "hidden"
-            self.layout_desktop()
-            self.action_command()
+        if self.stack:
+            self.query_one("#" + self.stack.pop()).display = False
+            self.decorate()
+            self.action_back()
 
-    def action_terminal(self, python=False):
-        self.session = "python" if python else "shell"
-        if self.mode == "hidden":
-            self.mode = self.last_mode
-        self.layout_desktop()
-        active = self.active_console()
-        for console in self.query(Console):
-            console.display = console is active
-        active.focus()
-        self.call_after_refresh(active.paint)
+    def action_back(self):
+        self.hide_command()
+        if self.stack:
+            self.action_panel(self.stack[-1])
+        else:
+            self.query_one("#pty").focus()
+
+    def action_command(self):
+        self.query_one("#status").display = False
+        cmd = self.query_one("#command", Input)
+        cmd.display = True
+        cmd.value = ""
+        cmd.focus()
 
     def action_cycle(self):
         names = list(THEMES)
@@ -521,76 +547,37 @@ class Workspace(App):
         for theme in THEMES:
             self.screen.set_class(theme == name, theme.lower())
         self.query_one("#palette", Button).label = f"{name}  ▾"
-        self.query_one("#orbit", Static).update(orbit(self.frame, name))
+        self.decorate()
 
-    def on_tabbed_content_tab_activated(self, event: TabbedContent.TabActivated):
-        for key, target in ROUTES.items():
-            self.query_one("#nav-" + key).set_class(target == event.pane.id, "selected")
-        if self.still:
-            return
-        self.transition_id += 1
-        token = self.transition_id
-        self.call_after_refresh(self.drop, token, 0)
-
-    def drop(self, token, step):
-        if (
-            token != self.transition_id
-            or not self.query("#wipe")
-            or not self.query(TabbedContent)
-        ):
-            return
-        wipe = self.query_one("#wipe", Static)
-        region = self.query_one(TabbedContent).region
-        if step >= 10 or region.height < 4:
-            wipe.display = False
-            return
-        top = round((region.height - 2) * step / 10)
-        wipe.styles.offset = (region.x, region.y + 1 + top)
-        wipe.styles.width = region.width
-        wipe.styles.height = region.height - 1 - top
-        wipe.display = True
-        line = Text(no_wrap=True, overflow="crop")
-        for x in range(region.width):
-            level = round(1.5 + 1.5 * cos(x * 0.22 - step))
-            line.append(".:-="[level], style=THEMES[self.palette][level])
-        for trail in (1, 2):
-            line.append("\n")
-            for x in range(region.width):
-                wave = cos(x * 0.21 - step + trail * 0.45)
-                line.append(
-                    " .:+"[round((wave + 1) * 1.5)],
-                    style=THEMES[self.palette][2 - trail],
-                )
-        wipe.update(line)
-        self.set_timer(0.035, lambda: self.drop(token, step + 1))
+    def on_button_pressed(self, event: Button.Pressed):
+        key = event.button.id
+        if key == "menu":
+            self.action_sidebar()
+            self.action_back()
+        elif key == "palette":
+            self.action_cycle()
+            self.action_back()
+        elif key == "commands":
+            self.action_command()
+        elif key == "nav-terminal":
+            if self.stack:
+                self.action_terminal()
+            else:
+                self.hide_command()
+                self.query_one("#pty").focus()
+        elif key.startswith("nav-"):
+            self.action_panel(key[4:])
+        elif key.startswith(("hide-", "zoom-")):
+            self.raise_window(key.split("-", 1)[1])
+            if key.startswith("hide-"):
+                self.action_minimize()
+            else:
+                self.action_maximize()
 
     def on_input_changed(self, event: Input.Changed):
         if event.input.id == "search":
             self.query_one("#catalog", Static).update(catalog(event.value))
             self.query_one("#library VerticalScroll").scroll_home(animate=False)
-
-    def action_command(self):
-        if self.mode == "max":
-            self.mode = "dock"
-            self.layout_desktop()
-        self.query_one("#command", Input).focus()
-
-    def action_back(self):
-        self.query_one("#command", Input).value = ""
-        self.action_panel(self.query_one(TabbedContent).active)
-
-    def action_panel(self, panel):
-        if self.mode == "max":
-            self.mode = "dock"
-            self.layout_desktop()
-        self.query_one(TabbedContent).active = panel
-        self.call_after_refresh(
-            self.query_one(
-                f"#{panel} Input"
-                if panel in ("files", "dataset", "library")
-                else f"#{panel} VerticalScroll"
-            ).focus
-        )
 
     def action_refresh_data(self):
         self.query_one("#health", Static).update(
@@ -611,7 +598,7 @@ class Workspace(App):
         if event.input.id == "command":
             name = event.value.strip().lower().removeprefix("/")
             if name in ("shell", "python", "theme") or name.startswith("theme "):
-                event.input.value = ""
+                self.hide_command()
                 if name == "theme":
                     self.action_cycle()
                 elif name.startswith("theme "):
@@ -621,7 +608,10 @@ class Workspace(App):
                     else:
                         self.notify("Choose mono, aurora or ember")
                 else:
-                    self.action_terminal(name == "python")
+                    if name == "shell" and not self.stack:
+                        self.query_one("#pty").focus()
+                    else:
+                        self.action_terminal(name == "python")
                 return
             if name not in ROUTES:
                 event.input.value = ""
