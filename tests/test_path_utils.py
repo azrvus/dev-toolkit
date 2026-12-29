@@ -125,3 +125,21 @@ def test_get_tree_respects_depth_and_exclusions(tmp_path):
     assert "src/" in preview
     assert "nested" not in preview
     assert ".git" not in preview
+
+
+@pytest.mark.parametrize("root", [".", Path("."), ""])
+def test_get_tree_current_directory_label(tmp_path, monkeypatch, root):
+    monkeypatch.chdir(tmp_path)
+    assert get_tree(root, max_depth=0) == "./"
+
+
+def test_get_tree_current_directory_preserves_child_preview(tmp_path, monkeypatch):
+    (tmp_path / "example.txt").touch()
+    monkeypatch.chdir(tmp_path)
+    assert get_tree(".", max_depth=1) == "./\n└── example.txt"
+    assert get_tree(Path.cwd(), max_depth=0) == f"{tmp_path.name}/"
+
+
+def test_get_tree_filesystem_root_label(tmp_path):
+    root = Path(tmp_path.anchor)
+    assert get_tree(root, max_depth=0) == root.anchor
