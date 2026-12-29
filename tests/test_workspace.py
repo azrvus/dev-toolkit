@@ -50,3 +50,27 @@ def test_animated_start():
             assert app.frame > 1
 
     asyncio.run(run())
+
+
+def test_ribbon_cells_and_resize():
+    pytest.importorskip("textual")
+    from dev_toolkit.tui import Workspace, ribbon
+
+    start = ribbon(40, 0)
+    assert start.plain.splitlines() == ["▀" * 40] * 5
+    assert len({span.style for span in start.spans}) > 100
+    assert start.spans != ribbon(40, 10).spans
+
+    async def run():
+        app = Workspace(no_motion=True)
+        async with app.run_test(size=(90, 28)) as pilot:
+            await app.workers.wait_for_complete()
+            await pilot.resize_terminal(90, 18)
+            await pilot.pause()
+            assert not app.query_one("#ribbon").display
+            await pilot.resize_terminal(92, 25)
+            await pilot.pause()
+            assert app.query_one("#ribbon").display
+            assert app.frame == 1
+
+    asyncio.run(run())

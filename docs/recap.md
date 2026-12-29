@@ -12,7 +12,7 @@ dev-toolkit recap --year 2026 --html activity.html
 
 Use F1–F4 or click the tabs. Tab and Shift+Tab move focus. Ctrl+R refreshes the dashboard and diagnostics. Ctrl+Q quits. Use `--no-motion` after either command to skip terminal animation.
 
-- **F1 Overview** reads the current directory's Git history for the current UTC year. The twelve bars run from January to December and scale to the busiest month. A dot means zero commits.
+- **F1 Overview** reads the current directory's Git history for the current UTC year. The twelve tiles show monthly totals from January to December. Brighter colors indicate busier months. Narrow windows switch to a list.
 - **F2 Files** accepts a directory and an optional glob. Press Enter with a blank glob for a shallow tree, or enter `*.py` for up to 100 recursive matches. The [filesystem exclusions](filesystem-utilities.md) apply.
 - **F3 JSONL** accepts a local file and comma-separated required keys. Try `examples/eval-invalid.jsonl` with `prompt, expected`. Enter shows the first 50 errors without displaying records. Use the CLI for all errors or keys containing commas.
 - **F4 Diagnostics** shows Python, OS, free disk space and executable discovery. Finding gh does not establish authentication.

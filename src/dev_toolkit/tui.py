@@ -4,20 +4,121 @@ import platform
 import shutil
 from datetime import UTC, datetime
 from itertools import islice
+from math import cos, sin
 from pathlib import Path
 from typing import ClassVar
 
+from rich.panel import Panel
+from rich.table import Table
 from rich.text import Text
 from textual import work
 from textual.app import App, ComposeResult
-from textual.containers import VerticalScroll
+from textual.containers import Horizontal, VerticalScroll
+from textual.screen import Screen
 from textual.widgets import Footer, Input, Static, TabbedContent, TabPane
 
 from ._version import __version__
 from .analytics import git_activity
 from .jsonl import validate_jsonl
 from .path_utils import find_files, get_tree
-from .recap import pulse
+from .recap import MONTHS
+
+INK = "#10111b"
+PALETTE = ("#68eedc", "#65baff", "#ad93ff", "#ff90cb")
+
+
+def mix(a, b, t):
+    t = min(1, max(0, t))
+    return "#" + "".join(
+        f"{round(int(a[i : i + 2], 16) * (1 - t) + int(b[i : i + 2], 16) * t):02x}"
+        for i in (1, 3, 5)
+    )
+
+
+def ribbon(width, frame):
+    """Paint two independent samples per cell, with a moving light along the fold."""
+    phase = frame * 0.09
+
+    def sample(x, y):
+        u = x / width
+        center = 4.5 + 2.75 * sin(8 * u - phase) + 1.2 * cos(12 * u + phase)
+        distance = abs(y - center)
+        glow = 0.5 + 0.5 * cos(6 * u + phase)
+        hue = mix(
+            mix(PALETTE[0], PALETTE[1], 2 * u),
+            mix(PALETTE[2], PALETTE[3], glow),
+            u + 0.25 * sin(phase),
+        )
+        light = 0.18 + 0.82 * max(0, 1 - distance / 3.6) ** 2
+        return mix(INK, hue, min(1, u * 6) * light)
+
+    art = Text(no_wrap=True, overflow="crop")
+    for row in range(5):
+        if row:
+            art.append("\n")
+        for x in range(width):
+            art.append("▀", style=f"{sample(x, row * 2)} on {sample(x, row * 2 + 1)}")
+    return art
+
+
+class Overview:
+    def __init__(self, year, metrics, months):
+        self.year, self.metrics, self.months = year, metrics, months
+        self.wide = overview(year, metrics, months)
+
+    def __rich_console__(self, console, options):
+        if options.max_width >= 72:
+            yield self.wide
+            return
+        for (name, value), color in zip(self.metrics.items(), PALETTE):
+            yield Text(f"{name}   {value:,}", style=color)
+        yield Text(f"Monthly commits · {self.year} UTC · HEAD", style="bold")
+        for name, count in zip(MONTHS, self.months):
+            yield Text(f"{name}   {count:,}", style="#adb3cd")
+
+
+def overview(year, metrics, months):
+    layout = Table.grid(expand=True)
+    layout.add_column()
+    cards = Table.grid(expand=True, padding=(0, 1))
+    for _ in metrics:
+        cards.add_column(ratio=1)
+    cells = []
+    for (label, value), color in zip(metrics.items(), PALETTE):
+        content = Text(f"{value:,}\n", style=f"bold {color}")
+        content.append(label, style="#c3c6dc")
+        cells.append(
+            Panel(content, border_style=mix(INK, color, 0.5), style="on #1a1c2b")
+        )
+    layout.add_row(cards)
+    cards.add_row(*cells)
+    layout.add_row(
+        Text(
+            f"\n  Monthly commits    ·    {year} UTC    ·    HEAD\n",
+            style="bold #e5e6fa",
+        )
+    )
+    strip = Table.grid(expand=True, padding=(0, 1))
+    for _ in months:
+        strip.add_column(justify="center", ratio=1)
+    peak = max(months) or 1
+    strip.add_row(*(Text(m, style="#aeb3cc") for m in MONTHS))
+    strip.add_row(
+        *(
+            Text(
+                "   ", style="on " + mix("#26293c", PALETTE[i // 3], (n / peak) ** 0.5)
+            )
+            for i, n in enumerate(months)
+        )
+    )
+    strip.add_row(
+        *(
+            Text(str(n), style=PALETTE[i // 3] if n else "#8589a3")
+            for i, n in enumerate(months)
+        )
+    )
+    layout.add_row(strip)
+    return layout
 
 
 def inspect_files(path, pattern):
@@ -44,6 +145,12 @@ def validate(path, fields):
     return "\n".join(lines)
 
 
+class WorkspaceScreen(Screen):
+    def on_resize(self):
+        if self.query("#identity"):
+            self.app.paint_header()
+
+
 class Workspace(App):
     BINDINGS: ClassVar = [
         ("f1", "panel('home')", "Home"),
@@ -54,17 +161,24 @@ class Workspace(App):
         ("ctrl+q", "quit", "Quit"),
     ]
     CSS = """
-    Screen { background: #081220; color: #eafffb; }
-    #brand { background: #14253d; color: #6df1da; text-style: bold; height: 3; padding: 1 2; }
-    TabPane { padding: 1 2; height: 1fr; }
+    Screen { background: #10111b; color: #f1f1ff; }
+    #brand { height: 5; layout: horizontal; }
+    #identity { width: 30; height: 5; padding: 1 0 0 3; }
+    #ribbon { width: 1fr; height: 5; }
+    Screen.compact #brand, Screen.compact #identity { height: 1; padding: 0 1; }
+    Screen.compact #ribbon { display: none; }
+    TabPane { padding: 1 2 0 2; height: 1fr; }
     TabbedContent, ContentSwitcher { height: 1fr; }
-    Tab.-active { color: #6df1da; text-style: bold; }
-    Tabs Underline { color: #ae99ff; }
-    Input { border: tall #354769; background: #112137; }
-    Input:focus { border: tall #6df1da; }
-    .label { color: #c0acff; text-style: bold; margin-bottom: 1; }
-    VerticalScroll { margin-top: 1; border-left: thick #436376; padding-left: 2; }
-    Footer { background: #14253d; }
+    Tab { background: #191b29; color: #b6bcd6; }
+    Tab.-active { background: #302b50; color: #e5dfff; text-style: bold; }
+    Tabs Underline { color: #b397ff; background: #25283d; }
+    Input { border: round #393c58; background: #191c2b; padding: 0 1; }
+    Input:focus { border: round #80dfff; background: #20233a; }
+    .label { color: #b7bde0; text-style: bold; margin-bottom: 1; }
+    VerticalScroll { background: #191c2b; padding: 1 2; scrollbar-size: 1 1; }
+    #home VerticalScroll { background: #10111b; padding: 0; }
+    #result, #matches { color: #92e8dc; }
+    Footer { background: #1b1d2d; }
     """
 
     def __init__(self, no_motion=False):
@@ -73,12 +187,17 @@ class Workspace(App):
         self.frame = 0
         self.requests = {}
 
+    def get_default_screen(self):
+        return WorkspaceScreen()
+
     def compose(self) -> ComposeResult:
-        yield Static(id="brand")
+        with Horizontal(id="brand"):
+            yield Static(id="identity")
+            yield Static(id="ribbon")
         with TabbedContent():
             with TabPane("Overview", id="home"):
                 yield Static(
-                    "WORKSPACE    /    " + str(Path.cwd()),
+                    "  " + (Path.cwd().name or "/") + "    ·    Local workspace",
                     classes="label",
                     markup=False,
                 )
@@ -105,7 +224,7 @@ class Workspace(App):
                 with VerticalScroll():
                     yield Static(id="result", markup=False)
             with TabPane("Diagnostics", id="system"):
-                yield Static("RUNTIME    /    LOCAL ONLY", classes="label")
+                yield Static("Runtime and local tools", classes="label")
                 with VerticalScroll():
                     yield Static(id="health", markup=False)
         yield Footer()
@@ -115,16 +234,25 @@ class Workspace(App):
         if self.still:
             self.animation_level = "none"
         else:
-            self.set_interval(0.12, self.tick_brand, repeat=15)
+            self.set_interval(0.08, self.tick_brand, repeat=30)
         self.action_refresh_data()
 
     def tick_brand(self):
-        wave = "▁▂▃▅▇█▆▄▂▁"
-        i = self.frame % len(wave)
-        self.query_one("#brand", Static).update(
-            f"{wave[i:] + wave[:i]}   DEV TOOLKIT   /   PULSE"
-        )
+        self.paint_header()
         self.frame += 1
+
+    def paint_header(self):
+        compact = self.size.height < 22 or self.size.width < 46
+        self.screen.set_class(compact, "compact")
+        title = Text("◆  ", style="#9b89ff")
+        title.append("Dev Toolkit", style="bold #ffffff")
+        if not compact:
+            title.append("\n\n   Pulse", style="bold #83e9e4")
+            title.append("   /   Workspace", style="#adb3cd")
+            self.query_one("#ribbon", Static).update(
+                ribbon(self.size.width - 30, self.frame)
+            )
+        self.query_one("#identity", Static).update(title)
 
     def action_panel(self, panel):
         self.query_one(TabbedContent).active = panel
@@ -169,15 +297,7 @@ class Workspace(App):
             if output == "summary":
                 year = datetime.now(UTC).year
                 metrics, months = git_activity(path, year)
-                result = Text(
-                    f"{year}   /   HEAD   ·   UTC\n\nJAN  {pulse(months)}  DEC\n\n",
-                    "bold #6df1da",
-                )
-                for label, value in metrics.items():
-                    result.append(f"{value:>8,}    {label}\n", style="#eafffb")
-                result.append(
-                    "\nF2   Explore files     F3   Check a dataset", style="#c0acff"
-                )
+                result = Overview(year, metrics, months)
             elif output == "matches":
                 result = inspect_files(path, option)
             else:
