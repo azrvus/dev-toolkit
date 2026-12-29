@@ -47,7 +47,7 @@ def test_non_object_files_raise_without_changing_configuration(tmp_path, content
     path = tmp_path / "config.json"
     path.write_text(content, encoding="utf-8")
     cfg = ConfigManager(defaults={"port": 8080})
-    with pytest.raises(ValueError, match="must contain an object"):
+    with pytest.raises(TypeError, match="must contain an object"):
         cfg.load_file(path)
     assert cfg.to_dict() == {"port": 8080}
 
