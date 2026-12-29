@@ -45,7 +45,11 @@ def main():
         assert metadata["Name"] == "azrvus-dev-toolkit"
         assert metadata["Requires-Python"] == ">=3.11"
         assert metadata["License-Expression"] == "MIT"
-        assert not metadata.get_all("Requires-Dist")
+        assert set(metadata.get_all("Provides-Extra")) == {"tui", "recap"}
+        for requirement in metadata.get_all("Requires-Dist", []):
+            assert requirement.partition(";")[2].strip() in (
+                "extra == 'tui'", "extra == 'recap'"
+            )
         assert metadata["Project-URL"]
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory)
