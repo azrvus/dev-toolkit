@@ -52,52 +52,59 @@ def test_animated_start():
     asyncio.run(run())
 
 
-def test_ribbon_cells_and_resize():
+def test_ascii_orbit_and_compact_layout():
     pytest.importorskip("textual")
-    from dev_toolkit.tui import Workspace, ribbon
+    from dev_toolkit.tui import Workspace, orbit
 
-    start = ribbon(40, 0)
-    assert start.plain.splitlines() == ["▀" * 40] * 5
-    assert len({span.style for span in start.spans}) > 100
-    assert start.spans != ribbon(40, 10).spans
+    assert orbit(0).plain.isascii()
+    assert orbit(0).plain != orbit(10).plain
+    assert all(len(line) == 31 for line in orbit(3).plain.splitlines())
 
     async def run():
         app = Workspace(no_motion=True)
         async with app.run_test(size=(90, 28)) as pilot:
-            await app.workers.wait_for_complete()
             await pilot.resize_terminal(90, 18)
             await pilot.pause()
-            assert not app.query_one("#ribbon").display
-            await pilot.resize_terminal(92, 25)
+            assert not app.query_one("#orbit").display
+            await pilot.resize_terminal(48, 30)
             await pilot.pause()
-            assert app.query_one("#ribbon").display
+            assert not app.query_one("#orbit").display
+            await pilot.resize_terminal(90, 28)
+            await pilot.pause()
+            assert app.query_one("#orbit").display
             assert app.frame == 1
 
     asyncio.run(run())
 
 
-def test_lagoon_uses_free_space():
+def test_command_switching():
     pytest.importorskip("textual")
-    from dev_toolkit.lagoon import Lagoon, shoal
-    from dev_toolkit.tui import Workspace
+    from textual.widgets import Input, TabbedContent
 
-    assert not shoal(90, 2, 0)
-    assert shoal(50, 3, 0)
-    assert shoal(90, 8, 0) != shoal(90, 8, 10)
+    from dev_toolkit.tui import Workspace
 
     async def run():
         app = Workspace(no_motion=True)
-        async with app.run_test(size=(90, 30)) as pilot:
-            await pilot.press("f3")
-            result = app.query_one("#result", Lagoon)
-            result.update("1 · missing key 日本語\n2 · invalid object")
-            await pilot.pause()
-            first = result.render_line(0)
-            assert first.text.startswith("1 · missing key 日本語")
-            assert first.cell_length == result.size.width
-            assert "▀" in result.render_line(4).text
-            result.update("complete line " * 100)
-            await pilot.pause()
-            assert "▀" not in result.render_line(0).text
+        async with app.run_test(size=(80, 24)) as pilot:
+            cmd = app.query_one("#command", Input)
+            assert app.focused == cmd
+            for name, tab in [
+                ("files", "files"),
+                ("jsonl", "dataset"),
+                ("health", "system"),
+                ("home", "home"),
+            ]:
+                await pilot.press("ctrl+k")
+                assert app.focused == cmd
+                cmd.value = "/" + name
+                await pilot.press("enter")
+                assert app.query_one(TabbedContent).active == tab
+            await pilot.press("ctrl+k")
+            cmd.value = "/unknown"
+            await pilot.press("enter")
+            assert app.query_one(TabbedContent).active == "home"
+            assert cmd.placeholder.startswith("Try")
+            await pilot.press("escape")
+            assert app.focused != cmd
 
     asyncio.run(run())

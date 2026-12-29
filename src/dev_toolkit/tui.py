@@ -8,118 +8,87 @@ from math import cos, sin
 from pathlib import Path
 from typing import ClassVar
 
-from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 from textual import work
 from textual.app import App, ComposeResult
-from textual.containers import Horizontal, VerticalScroll
+from textual.binding import Binding
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
-from textual.widgets import Footer, Input, Static, TabbedContent, TabPane
+from textual.widgets import Input, Static, TabbedContent, TabPane
 
 from ._version import __version__
 from .analytics import git_activity
 from .jsonl import validate_jsonl
-from .lagoon import Lagoon
 from .path_utils import find_files, get_tree
 from .recap import MONTHS
 
-INK = "#10111b"
-PALETTE = ("#68eedc", "#65baff", "#ad93ff", "#ff90cb")
+ACCENT = "#c2b4ff"
+MUTED = "#9b9fab"
+ROUTES = {"home": "home", "files": "files", "jsonl": "dataset", "health": "system"}
 
 
-def mix(a, b, t):
-    t = min(1, max(0, t))
-    return "#" + "".join(
-        f"{round(int(a[i : i + 2], 16) * (1 - t) + int(b[i : i + 2], 16) * t):02x}"
-        for i in (1, 3, 5)
-    )
-
-
-def ribbon(width, frame):
-    """Paint two independent samples per cell, with a moving light along the fold."""
-    phase = frame * 0.09
-
-    def sample(x, y):
-        u = x / width
-        center = 4.5 + 2.75 * sin(8 * u - phase) + 1.2 * cos(12 * u + phase)
-        distance = abs(y - center)
-        glow = 0.5 + 0.5 * cos(6 * u + phase)
-        hue = mix(
-            mix(PALETTE[0], PALETTE[1], 2 * u),
-            mix(PALETTE[2], PALETTE[3], glow),
-            u + 0.25 * sin(phase),
-        )
-        light = 0.18 + 0.82 * max(0, 1 - distance / 3.6) ** 2
-        return mix(INK, hue, min(1, u * 6) * light)
-
-    art = Text(no_wrap=True, overflow="crop")
-    for row in range(5):
+def orbit(frame):
+    """Project a rotating loop onto a fixed ASCII canvas."""
+    grid = [{} for _ in range(5)]
+    phase = frame * 0.055
+    for i in range(116):
+        theta = i * 6.283185 / 116
+        depth = cos(theta + phase)
+        x = round(15 + 13 * cos(theta))
+        y = round(2 + 1.7 * sin(2 * theta + phase))
+        if depth > grid[y].get(x, (-2,))[0]:
+            grid[y][x] = (depth, ".,:+*"[round(2 + 2 * depth)])
+    art = Text(no_wrap=True)
+    for row, points in enumerate(grid):
         if row:
             art.append("\n")
-        for x in range(width):
-            art.append("▀", style=f"{sample(x, row * 2)} on {sample(x, row * 2 + 1)}")
+        for x in range(31):
+            z, char = points.get(x, (-1, " "))
+            art.append(
+                char,
+                style=("#525467", "#8d86bb", ACCENT, "#f2eeff")[round((z + 1) * 1.5)],
+            )
     return art
 
 
 class Overview:
     def __init__(self, year, metrics, months):
         self.year, self.metrics, self.months = year, metrics, months
-        self.wide = overview(year, metrics, months)
 
     def __rich_console__(self, console, options):
-        if options.max_width >= 72:
-            yield self.wide
-            return
-        for (name, value), color in zip(self.metrics.items(), PALETTE):
-            yield Text(f"{name}   {value:,}", style=color)
-        yield Text(f"Monthly commits · {self.year} UTC · HEAD", style="bold")
-        for name, count in zip(MONTHS, self.months):
-            yield Text(f"{name}   {count:,}", style="#adb3cd")
-
-
-def overview(year, metrics, months):
-    layout = Table.grid(expand=True)
-    layout.add_column()
-    cards = Table.grid(expand=True, padding=(0, 1))
-    for _ in metrics:
-        cards.add_column(ratio=1)
-    cells = []
-    for (label, value), color in zip(metrics.items(), PALETTE):
-        content = Text(f"{value:,}\n", style=f"bold {color}")
-        content.append(label, style="#c3c6dc")
-        cells.append(
-            Panel(content, border_style=mix(INK, color, 0.5), style="on #1a1c2b")
-        )
-    layout.add_row(cards)
-    cards.add_row(*cells)
-    layout.add_row(
-        Text(
-            f"\n  Monthly commits    ·    {year} UTC    ·    HEAD",
-            style="bold #e5e6fa",
-        )
-    )
-    strip = Table.grid(expand=True, padding=(0, 1))
-    for _ in months:
-        strip.add_column(justify="center", ratio=1)
-    peak = max(months) or 1
-    strip.add_row(*(Text(m, style="#aeb3cc") for m in MONTHS))
-    strip.add_row(
-        *(
-            Text(
-                "   ", style="on " + mix("#26293c", PALETTE[i // 3], (n / peak) ** 0.5)
+        width = options.max_width
+        yield Text(f"Repository activity     {self.year} UTC", style="bold #ececf2")
+        yield Text("")
+        if width < 62:
+            for key, value in self.metrics.items():
+                yield Text(f"{key}   {value:,}")
+        else:
+            table = Table.grid(expand=True)
+            for _ in self.metrics:
+                table.add_column(ratio=1)
+            table.add_row(
+                *(
+                    Text(f"{value:,}", style="bold " + ACCENT)
+                    for value in self.metrics.values()
+                )
             )
-            for i, n in enumerate(months)
-        )
-    )
-    strip.add_row(
-        *(
-            Text(str(n), style=PALETTE[i // 3] if n else "#8589a3")
-            for i, n in enumerate(months)
-        )
-    )
-    layout.add_row(strip)
-    return layout
+            table.add_row(*(Text(key, style=MUTED) for key in self.metrics))
+            yield table
+        yield Text("\nCommits by month", style="bold #ececf2")
+        columns = 12 if width >= 68 else 6 if width >= 36 else 3
+        months = Table.grid(expand=True)
+        for _ in range(columns):
+            months.add_column(ratio=1)
+        for i in range(0, 12, columns):
+            months.add_row(*(Text(m, style=MUTED) for m in MONTHS[i : i + columns]))
+            months.add_row(
+                *(
+                    Text(f"{n:,}", style=ACCENT if n else "#777b88")
+                    for n in self.months[i : i + columns]
+                )
+            )
+        yield months
 
 
 def inspect_files(path, pattern):
@@ -140,16 +109,22 @@ def validate(path, fields):
     issues = list(islice(validate_jsonl(path, keys), 51))
     if not issues:
         return "✓ Valid JSONL"
-    lines = [f"{i.line or 'file'}  ·  {i.message}" for i in issues[:50]]
+    count = "50+" if len(issues) > 50 else str(len(issues))
+    output = Text(
+        f"{count} issue{'s' if len(issues) != 1 else ''} found", style="bold #ffbc9d"
+    )
+    for issue in issues[:50]:
+        location = f"Line {issue.line}" if issue.line else "File"
+        output.append(f"\n{location:<12}", style=MUTED)
+        output.append(issue.message, style="#e9e9f0")
     if len(issues) > 50:
-        lines.append("… first 50 errors")
-    return "\n".join(lines)
+        output.append("\nShowing the first 50 issues.", style=MUTED)
+    return output
 
 
 class WorkspaceScreen(Screen):
     def on_resize(self):
-        if self.query("#identity"):
-            self.app.paint_header()
+        self.set_class(self.size.width < 58 or self.size.height < 23, "compact")
 
 
 class Workspace(App):
@@ -160,26 +135,41 @@ class Workspace(App):
         ("f4", "panel('system')", "Health"),
         ("ctrl+r", "refresh_data", "Refresh"),
         ("ctrl+q", "quit", "Quit"),
+        Binding("ctrl+k", "command", "Command", priority=True),
+        ("escape", "back", "Back"),
     ]
     CSS = """
-    Screen { background: #10111b; color: #f1f1ff; }
-    #brand { height: 5; layout: horizontal; }
-    #identity { width: 30; height: 5; padding: 1 0 0 3; }
-    #ribbon { width: 1fr; height: 5; }
-    Screen.compact #brand, Screen.compact #identity { height: 1; padding: 0 1; }
-    Screen.compact #ribbon { display: none; }
-    TabPane { padding: 1 2 0 2; height: 1fr; }
+    Screen { background: #111216; color: #e9e9f0; align-horizontal: center; }
+    #desk { width: 100%; max-width: 96; padding: 0 3; }
+    #brand { height: 5; margin: 1 0; }
+    #identity { width: 1fr; height: 5; padding-top: 1; }
+    #orbit { width: 31; height: 5; }
+    Screen.compact #brand { height: 2; margin: 0; }
+    Screen.compact #identity { height: 2; padding: 0; }
+    Screen.compact #orbit { display: none; }
+    Screen.compact #desk { padding: 0 1; }
+    Screen.compact TabPane { padding: 1 0 0 0; }
     TabbedContent, ContentSwitcher { height: 1fr; }
-    Tab { background: #191b29; color: #b6bcd6; }
-    Tab.-active { background: #302b50; color: #e5dfff; text-style: bold; }
-    Tabs Underline { color: #b397ff; background: #25283d; }
-    Input { border: round #393c58; background: #191c2b; padding: 0 1; }
-    Input:focus { border: round #80dfff; background: #20233a; }
-    .label { color: #b7bde0; text-style: bold; margin-bottom: 1; }
-    Lagoon { height: auto; min-height: 100%; }
-    VerticalScroll { background: #10111b; padding: 0; scrollbar-size: 1 1; }
-    #result, #matches { color: #92e8dc; }
-    Footer { background: #1b1d2d; }
+    TabPane { padding: 2 0 0 0; height: 1fr; }
+    Tabs { height: 1; }
+    Tabs Underline { display: none; }
+    Tab { background: #111216; color: #999da9; padding: 0 2; }
+    Tab.-active { background: #292638; color: #d1c6ff; text-style: bold; }
+    Tab:hover { background: #24252c; }
+    .heading { text-style: bold; margin-bottom: 1; }
+    .field { height: 1; background: #1c1e24; margin-bottom: 1; }
+    .field:focus-within { background: #252633; }
+    .field Static { width: 12; padding-left: 1; color: #b7bac7; }
+    Input, Input:focus { height: 1; width: 1fr; border: none; background: transparent; padding: 0 1; }
+    Input > .input--placeholder { color: #999dab; }
+    Input > .input--cursor { background: #c2b4ff; color: #111216; }
+    VerticalScroll { scrollbar-size: 1 1; }
+    #commandbar { height: 3; background: #1e2028; padding: 1; }
+    #commandbar:focus-within { background: #282737; }
+    #commandbar Static { width: 2; color: #c2b4ff; text-style: bold; }
+    #hint { height: 1; margin: 1 0; color: #969aa8; }
+    Screen.compact #hint { margin: 0; }
+    Screen.compact #commandbar { height: 1; padding: 0; }
     """
 
     def __init__(self, no_motion=False):
@@ -192,72 +182,77 @@ class Workspace(App):
         return WorkspaceScreen()
 
     def compose(self) -> ComposeResult:
-        with Horizontal(id="brand"):
-            yield Static(id="identity")
-            yield Static(id="ribbon")
-        with TabbedContent():
-            with TabPane("Overview", id="home"):
-                yield Static(
-                    "  " + (Path.cwd().name or "/") + "    ·    Local workspace",
-                    classes="label",
-                    markup=False,
-                )
-                with VerticalScroll():
-                    yield Lagoon(id="summary", markup=False)
-            with TabPane("Files", id="files"):
-                yield Static(
-                    "Directory and optional glob  ·  Enter to preview or search",
-                    classes="label",
-                )
-                yield Input(".", id="root", placeholder="Directory")
-                yield Input(id="glob", placeholder="Blank for tree or e.g. *.py")
-                with VerticalScroll():
-                    yield Lagoon(id="matches", markup=False)
-            with TabPane("JSONL", id="dataset"):
-                yield Static(
-                    "Local dataset  ·  Enter to check structure and fields",
-                    classes="label",
-                )
-                yield Input(id="path", placeholder="Path to .jsonl")
+        with Vertical(id="desk"):
+            with Horizontal(id="brand"):
+                title = Text("//  ", style="bold " + ACCENT)
+                title.append("Dev Toolkit", style="bold #f7f7fa")
+                title.append("   /   " + (Path.cwd().name or "/"), style=MUTED)
+                yield Static(title, id="identity")
+                yield Static(id="orbit")
+            with TabbedContent():
+                with TabPane("Overview", id="home"), VerticalScroll():
+                    yield Static(id="summary", markup=False)
+                with TabPane("Files", id="files"):
+                    yield Static("Explore files", classes="heading")
+                    with Horizontal(classes="field"):
+                        yield Static("Directory")
+                        yield Input(".", id="root")
+                    with Horizontal(classes="field"):
+                        yield Static("Pattern")
+                        yield Input(
+                            id="glob", placeholder="*.py   or leave blank for a tree"
+                        )
+                    with VerticalScroll():
+                        yield Static(
+                            "Press Enter to preview files.", id="matches", markup=False
+                        )
+                with TabPane("JSONL", id="dataset"):
+                    yield Static("Validate a dataset", classes="heading")
+                    with Horizontal(classes="field"):
+                        yield Static("File")
+                        yield Input(id="path", placeholder="Path to a .jsonl file")
+                    with Horizontal(classes="field"):
+                        yield Static("Required")
+                        yield Input(id="keys", placeholder="prompt, expected")
+                    with VerticalScroll():
+                        yield Static(
+                            "Press Enter to check this file locally.",
+                            id="result",
+                            markup=False,
+                        )
+                with TabPane("Health", id="system"), VerticalScroll():
+                    yield Static("Local diagnostics", classes="heading")
+                    yield Static(id="health", markup=False)
+            with Horizontal(id="commandbar"):
+                yield Static(">")
                 yield Input(
-                    id="keys", placeholder="Required keys, e.g. prompt, expected"
+                    id="command", placeholder="/home    /files    /jsonl    /health"
                 )
-                with VerticalScroll():
-                    yield Lagoon(id="result", markup=False)
-            with TabPane("Diagnostics", id="system"):
-                yield Static("Runtime and local tools", classes="label")
-                with VerticalScroll():
-                    yield Lagoon(id="health", markup=False)
-        yield Footer()
+            yield Static(
+                "Ctrl K  Commands     Ctrl R  Refresh     Ctrl Q  Quit", id="hint"
+            )
 
     def on_mount(self):
         self.tick_brand()
         if self.still:
             self.animation_level = "none"
         else:
-            self.set_interval(0.16, self.tick_brand)
+            self.set_interval(0.14, self.tick_brand)
         self.action_refresh_data()
+        self.action_command()
 
     def tick_brand(self):
-        if self.frame % 2 == 0:
-            self.paint_header()
-        for scene in self.query(Lagoon):
-            if scene.region.area and scene.size.height <= scene.parent.size.height:
-                scene.refresh()
+        mark = self.query_one("#orbit", Static)
+        if mark.display:
+            mark.update(orbit(self.frame))
         self.frame += 1
 
-    def paint_header(self):
-        compact = self.size.height < 22 or self.size.width < 46
-        self.screen.set_class(compact, "compact")
-        title = Text("◆  ", style="#9b89ff")
-        title.append("Dev Toolkit", style="bold #ffffff")
-        if not compact:
-            title.append("\n\n   Pulse", style="bold #83e9e4")
-            title.append("   /   Workspace", style="#adb3cd")
-            self.query_one("#ribbon", Static).update(
-                ribbon(self.size.width - 30, self.frame)
-            )
-        self.query_one("#identity", Static).update(title)
+    def action_command(self):
+        self.query_one("#command", Input).focus()
+
+    def action_back(self):
+        self.query_one("#command", Input).value = ""
+        self.action_panel(self.query_one(TabbedContent).active)
 
     def action_panel(self, panel):
         self.query_one(TabbedContent).active = panel
@@ -282,6 +277,16 @@ class Workspace(App):
         self.calculate("summary", Path.cwd(), "")
 
     def on_input_submitted(self, event: Input.Submitted):
+        if event.input.id == "command":
+            name = event.value.strip().lower().removeprefix("/")
+            if name not in ROUTES:
+                event.input.value = ""
+                event.input.placeholder = "Try /home, /files, /jsonl or /health"
+                return
+            event.input.value = ""
+            event.input.placeholder = "/home    /files    /jsonl    /health"
+            self.action_panel(ROUTES[name])
+            return
         files = event.input.id in ("root", "glob")
         output, field, option = (
             ("matches", "root", "glob") if files else ("result", "path", "keys")

@@ -15,7 +15,7 @@ Explore a project from your terminal, check a dataset without printing its recor
 
 ![Pulse showing two validation errors for the included invalid dataset](docs/assets/pulse.svg)
 
-*Captured from the Textual workspace using the included example dataset.*
+Press **Ctrl+K** to jump to `/home`, `/files`, `/jsonl` or `/health`. The screenshot shows the included invalid dataset. Use `dev-toolkit tui --no-motion` for a still header.
 
 From a checkout of this branch, run
 

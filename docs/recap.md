@@ -10,11 +10,13 @@ dev-toolkit recap --year 2026 --html activity.html
 
 ## Keyboard tour
 
-The background fades into unused space beside and below results. A koi and small fish swim when space allows. Use `dev-toolkit tui --no-motion` to freeze the scene.
+Press Ctrl+K to focus the command bar, type `/home`, `/files`, `/jsonl` or `/health`, then press Enter. Escape clears the command and returns focus to the active tool. Commands only navigate within Pulse. They never run shell commands.
+
+The ASCII orbit freezes with `--no-motion` and hides in narrow or short terminals.
 
 Use F1–F4 or click the tabs. Tab and Shift+Tab move focus. Ctrl+R refreshes the dashboard and diagnostics. Ctrl+Q quits. Use `--no-motion` after either command to skip terminal animation.
 
-- **F1 Overview** reads the current directory's Git history for the current UTC year. The twelve tiles show monthly totals from January to December. Brighter colors indicate busier months. Narrow windows switch to a list.
+- **F1 Overview** reads the current directory's Git history for the current UTC year. Monthly totals run from January to December and wrap in narrow windows.
 - **F2 Files** accepts a directory and an optional glob. Press Enter with a blank glob for a shallow tree, or enter `*.py` for up to 100 recursive matches. The [filesystem exclusions](filesystem-utilities.md) apply.
 - **F3 JSONL** accepts a local file and comma-separated required keys. Try `examples/eval-invalid.jsonl` with `prompt, expected`. Enter shows the first 50 errors without displaying records. Use the CLI for all errors or keys containing commas.
 - **F4 Diagnostics** shows Python, OS, free disk space and executable discovery. Finding gh does not establish authentication.
