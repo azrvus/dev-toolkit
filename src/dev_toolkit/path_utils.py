@@ -62,7 +62,8 @@ def get_tree(
             f"Directory '{directory}' does not exist or is not a directory"
         )
 
-    lines = [f"{dir_path.name}/"]
+    root_label = f"{dir_path.name}/" if dir_path.name else dir_path.anchor or "./"
+    lines = [root_label]
     exclude_set = set(exclude_dirs)
 
     def _build_tree(current: Path, prefix: str, depth: int) -> None:

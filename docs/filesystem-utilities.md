@@ -56,6 +56,10 @@ project/
 └── pyproject.toml
 ```
 
+The current directory (`get_tree(".")`) is labeled `./`; an absolute directory
+uses its name, and a filesystem root retains its root label. Traversal still
+uses the supplied path without resolving symlinks.
+
 The root is depth zero. `max_depth=1` displays its direct children;
 `max_depth=0` displays only the root. Entries are ordered with directories first,
 then by case-insensitive name. Directory symlinks appear in the preview but are
