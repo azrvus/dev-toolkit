@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import tempfile
+from copy import deepcopy
 
 os = __import__("os")
 from pathlib import Path
@@ -21,7 +23,7 @@ class ConfigManager:
         config_path: str | Path | None = None,
         env_prefix: str | None = None,
     ) -> None:
-        self._data: dict[str, Any] = defaults.copy() if defaults else {}
+        self._data: dict[str, Any] = deepcopy(defaults) if defaults else {}
         self.config_path = Path(config_path) if config_path else None
         self.env_prefix = env_prefix
 
@@ -37,8 +39,9 @@ class ConfigManager:
         if file_path.exists():
             with open(file_path, "r", encoding="utf-8") as f:
                 content = json.load(f)
-                if isinstance(content, dict):
-                    self._data.update(content)
+                if not isinstance(content, dict):
+                    raise TypeError("Configuration JSON must contain an object")
+                self._data.update(content)
 
     def load_env(self, prefix: str) -> None:
         """Override configuration values using environment variables matching the prefix."""
@@ -62,14 +65,25 @@ class ConfigManager:
         self._data[key] = value
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a copy of the full configuration dictionary."""
-        return self._data.copy()
+        """Return an independent deep copy of the configuration dictionary."""
+        return deepcopy(self._data)
 
     def save(self, path: str | Path | None = None) -> None:
         """Save the current configuration to a JSON file."""
         target = Path(path) if path else self.config_path
         if not target:
             raise ValueError("No configuration file path specified.")
+        serialized = json.dumps(self._data, indent=4)
         target.parent.mkdir(parents=True, exist_ok=True)
-        with open(target, "w", encoding="utf-8") as f:
-            json.dump(self._data, f, indent=4)
+        temporary: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=target.parent,
+                prefix=f".{target.name}.", suffix=".tmp", delete=False,
+            ) as stream:
+                temporary = Path(stream.name)
+                stream.write(serialized)
+            os.replace(temporary, target)
+        finally:
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)

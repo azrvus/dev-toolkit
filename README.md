@@ -73,6 +73,11 @@ custom exclusions and directory-tree previews with example output.
 See the [URL query guide](docs/url-query-utilities.md) for repeated filters,
 blank values, updates and removals with a visual round-trip example.
 
+## Configuration
+
+See the [configuration guide](docs/configuration.md) for precedence, nested
+snapshots and safe JSON saves, with visual loading and save flows.
+
 ## Development
 
 ```bash
