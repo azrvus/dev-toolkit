@@ -50,3 +50,35 @@ def test_non_object_files_raise_without_changing_configuration(tmp_path, content
     with pytest.raises(ValueError, match="must contain an object"):
         cfg.load_file(path)
     assert cfg.to_dict() == {"port": 8080}
+
+
+def test_save_serialization_failure_preserves_existing_file(tmp_path):
+    path = tmp_path / "config.json"
+    path.write_text('{"original": true}', encoding="utf-8")
+    cfg = ConfigManager(defaults={"invalid": object()})
+    with pytest.raises(TypeError):
+        cfg.save(path)
+    assert path.read_text(encoding="utf-8") == '{"original": true}'
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_save_replace_failure_cleans_temporary_file(tmp_path, monkeypatch):
+    path = tmp_path / "config.json"
+    path.write_text('{"original": true}', encoding="utf-8")
+
+    def fail_replace(*args):
+        raise OSError("simulated replacement failure")
+
+    monkeypatch.setattr("dev_toolkit.config.os.replace", fail_replace)
+    with pytest.raises(OSError, match="replacement failure"):
+        ConfigManager(defaults={"new": True}).save(path)
+    assert path.read_text(encoding="utf-8") == '{"original": true}'
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_save_roundtrip_creates_parents(tmp_path):
+    path = tmp_path / "nested" / "config.json"
+    cfg = ConfigManager(defaults={"label": "café", "ports": [80, 443]})
+    cfg.save(path)
+    assert ConfigManager(config_path=path).to_dict() == cfg.to_dict()
+    assert list(path.parent.iterdir()) == [path]
