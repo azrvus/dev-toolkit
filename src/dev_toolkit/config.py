@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from copy import deepcopy
 
 os = __import__("os")
 from pathlib import Path
@@ -21,7 +22,7 @@ class ConfigManager:
         config_path: str | Path | None = None,
         env_prefix: str | None = None,
     ) -> None:
-        self._data: dict[str, Any] = defaults.copy() if defaults else {}
+        self._data: dict[str, Any] = deepcopy(defaults) if defaults else {}
         self.config_path = Path(config_path) if config_path else None
         self.env_prefix = env_prefix
 
@@ -62,8 +63,8 @@ class ConfigManager:
         self._data[key] = value
 
     def to_dict(self) -> dict[str, Any]:
-        """Return a copy of the full configuration dictionary."""
-        return self._data.copy()
+        """Return an independent deep copy of the configuration dictionary."""
+        return deepcopy(self._data)
 
     def save(self, path: str | Path | None = None) -> None:
         """Save the current configuration to a JSON file."""

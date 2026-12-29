@@ -28,3 +28,13 @@ def test_config_env_overrides(monkeypatch):
     cfg = ConfigManager(defaults={"port": 8080, "host": "localhost"}, env_prefix="APP")
     assert cfg.get("port") == 9000
     assert cfg.get("host") == "production-server"
+
+
+def test_nested_defaults_and_exports_are_independent():
+    defaults = {"database": {"hosts": ["localhost"]}}
+    cfg = ConfigManager(defaults=defaults)
+    defaults["database"]["hosts"].append("other")
+    assert cfg.get("database") == {"hosts": ["localhost"]}
+    exported = cfg.to_dict()
+    exported["database"]["hosts"].append("export-only")
+    assert cfg.get("database") == {"hosts": ["localhost"]}
