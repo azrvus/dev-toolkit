@@ -38,8 +38,9 @@ class ConfigManager:
         if file_path.exists():
             with open(file_path, "r", encoding="utf-8") as f:
                 content = json.load(f)
-                if isinstance(content, dict):
-                    self._data.update(content)
+                if not isinstance(content, dict):
+                    raise ValueError("Configuration JSON must contain an object")
+                self._data.update(content)
 
     def load_env(self, prefix: str) -> None:
         """Override configuration values using environment variables matching the prefix."""
