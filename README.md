@@ -15,7 +15,9 @@ Explore a project from your terminal, check a dataset without printing its recor
 
 ![Pulse showing two validation errors for the included invalid dataset](docs/assets/pulse.svg)
 
-Press **Ctrl+K** to jump to `/home`, `/files`, `/jsonl` or `/health`. The screenshot shows the included invalid dataset. Use `dev-toolkit tui --no-motion` for a still header.
+*Pulse in Mono, checking the included invalid dataset.*
+
+Open **Shell** for a real terminal or **Python** to use the library as `dt`. Return with `exit` in the shell or `exit()` in Python. **Ctrl+K** focuses the command bar. **Ctrl+Y** changes themes. Use `dev-toolkit tui --no-motion` for a still workspace.
 
 From a checkout of this branch, run
 
@@ -31,6 +33,7 @@ dev-toolkit recap --year 2026 --html recap.html
 | F2 | Directory preview and recursive glob search |
 | F3 | JSONL validation with required fields |
 | F4 | Runtime, disk and tool diagnostics |
+| F5 | Search the Python library and inspect signatures |
 
 [Read the keyboard and reporting guide](docs/recap.md) for optional GitHub repository statistics, account contributions, token exports and exact counting rules. The preview commands are not included in the published 0.1.0 package.
 

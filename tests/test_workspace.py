@@ -108,3 +108,65 @@ def test_command_switching():
             assert app.focused != cmd
 
     asyncio.run(run())
+
+
+def test_desktop_library_and_theme():
+    pytest.importorskip("textual")
+    from textual.widgets import Input, Static, TabbedContent
+
+    from dev_toolkit.tui import Workspace
+
+    async def run():
+        app = Workspace(no_motion=True)
+        async with app.run_test(size=(88, 28)) as pilot:
+            await pilot.click("#palette")
+            assert app.palette == "Aurora"
+            await pilot.press("ctrl+y")
+            assert app.palette == "Ember"
+            await pilot.press("ctrl+k")
+            cmd = app.query_one("#command", Input)
+            cmd.value = "/theme mono"
+            await pilot.press("enter", "f5")
+            assert app.palette == "Mono"
+            assert app.query_one(TabbedContent).active == "library"
+            assert app.focused.id == "search"
+            app.focused.value = "dt.slugify"
+            await pilot.pause()
+            listing = app.query_one("#catalog", Static).content.plain
+            assert "dt.slugify(" in listing and "dt.is_email" not in listing
+            assert not app.query_one("#wipe").display
+
+    asyncio.run(run())
+
+
+def test_click_transition():
+    pytest.importorskip("textual")
+    from dev_toolkit.tui import Workspace
+
+    async def run():
+        app = Workspace()
+        async with app.run_test(size=(88, 28)) as pilot:
+            await pilot.pause(0.4)
+            before = app.transition_id
+            await pilot.click("#--content-tab-files")
+            await pilot.pause(0.5)
+            assert app.transition_id > before
+            assert not app.query_one("#wipe").display
+
+    asyncio.run(run())
+
+
+def test_shell_and_python_commands(monkeypatch):
+    pytest.importorskip("textual")
+    import os
+    import sys
+
+    from dev_toolkit.desktop import terminal_command
+
+    if os.name != "nt":
+        monkeypatch.setenv("SHELL", "/bin/zsh")
+        assert terminal_command() == ["/bin/zsh", "-i"]
+        monkeypatch.setenv("SHELL", "shell; other")
+        assert terminal_command() == ["/bin/sh", "-i"]
+    assert terminal_command(True)[:3] == [sys.executable, "-i", "-c"]
+    assert "import dev_toolkit as dt" in terminal_command(True)[-1]

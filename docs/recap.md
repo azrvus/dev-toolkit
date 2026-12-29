@@ -8,18 +8,27 @@ dev-toolkit tui
 dev-toolkit recap --year 2026 --html activity.html
 ```
 
+## Desktop
+
+Pulse opens in **Mono**. Click Theme or press Ctrl+Y to cycle through Mono, Aurora and Ember. You can also enter `/theme aurora`, `/theme ember` or `/theme mono` in the command bar. Themes last for the current session. Tab changes reveal the next view with a short ASCII sweep. The header orbit hides in small windows. Use `dev-toolkit tui --no-motion` to stop both effects.
+
+### Use the real terminal
+
+- Click **Shell**, press Ctrl+T or enter `/shell`. Pulse hands the terminal to a fresh interactive shell. Run Git, a full-screen editor or `dev-toolkit recap` as usual. Type `exit` to resume Pulse. Changes to files persist. Shell variables and directory changes stay in that child shell.
+- Click **Python** or enter `/python` for a fresh interactive Python process with the package imported as `dt`. Try `dt.slugify("Hello Desktop")` or `help(dt.get_tree)`. Return with `exit()`.
+- Both consoles run with your normal permissions and require terminal suspension support. The workspace waits while a console is active. The command bar accepts only built-in actions.
+
 ## Keyboard tour
 
-Press Ctrl+K to focus the command bar, type `/home`, `/files`, `/jsonl` or `/health`, then press Enter. Escape clears the command and returns focus to the active tool. Commands only navigate within Pulse. They never run shell commands.
+Press Ctrl+K and enter `/home`, `/files`, `/jsonl`, `/health` or `/library`. Escape clears the command and returns focus to the active tool.
 
-The ASCII orbit freezes with `--no-motion` and hides in narrow or short terminals.
-
-Use F1–F4 or click the tabs. Tab and Shift+Tab move focus. Ctrl+R refreshes the dashboard and diagnostics. Ctrl+Q quits. Use `--no-motion` after either command to skip terminal animation.
+Use F1–F5 or click the tabs. Tab and Shift+Tab move focus. Ctrl+R refreshes the dashboard and diagnostics. Ctrl+Q quits. Use `--no-motion` after either command to skip terminal animation.
 
 - **F1 Overview** reads the current directory's Git history for the current UTC year. Monthly totals run from January to December and wrap in narrow windows.
 - **F2 Files** accepts a directory and an optional glob. Press Enter with a blank glob for a shallow tree, or enter `*.py` for up to 100 recursive matches. The [filesystem exclusions](filesystem-utilities.md) apply.
 - **F3 JSONL** accepts a local file and comma-separated required keys. Try `examples/eval-invalid.jsonl` with `prompt, expected`. Enter shows the first 50 errors without displaying records. Use the CLI for all errors or keys containing commas.
 - **F4 Diagnostics** shows Python, OS, free disk space and executable discovery. Finding gh does not establish authentication.
+- **F5 Library** filters public functions and classes by name. Search for `slugify` to see its signature and description. Press Enter to scroll the results or open Python to call a function.
 
 ## Choose the sources
 
