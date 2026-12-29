@@ -10,19 +10,30 @@ dev-toolkit recap --year 2026 --html activity.html
 
 ## Desktop
 
-Pulse opens in **Mono**. Click Theme or press Ctrl+Y to cycle through Mono, Aurora and Ember. You can also enter `/theme aurora`, `/theme ember` or `/theme mono` in the command bar. Themes last for the current session. Tab changes reveal the next view with a short ASCII sweep. The header orbit hides in small windows. Use `dev-toolkit tui --no-motion` to stop both effects.
+Pulse opens in **Mono**. Click the current theme name or press Ctrl+Y to cycle through Mono, Aurora and Ember. You can also enter `/theme aurora`, `/theme ember` or `/theme mono` in the command bar. Themes last for the current session. Tab changes reveal the next view with a short ASCII sweep. The animated header hides in small windows. Use `dev-toolkit tui --no-motion` to disable motion.
 
-### Use the real terminal
+### Embedded terminal (macOS and Linux)
 
-- Click **Shell**, press Ctrl+T or enter `/shell`. Pulse hands the terminal to a fresh interactive shell. Run Git, a full-screen editor or `dev-toolkit recap` as usual. Type `exit` to resume Pulse. Changes to files persist. Shell variables and directory changes stay in that child shell.
-- Click **Python** or enter `/python` for a fresh interactive Python process with the package imported as `dt`. Try `dt.slugify("Hello Desktop")` or `help(dt.get_tree)`. Return with `exit()`.
-- Both consoles run with your normal permissions and require terminal suspension support. The workspace waits while a console is active. The command bar accepts only built-in actions.
+The terminal starts in the current directory and takes keyboard focus. It uses a local pseudo-terminal and pyte. Your configured interactive shell runs with your permissions, including normal startup scripts. The shell and the Python console each have their own state. Commands run in the focused console. The command bar only routes Pulse actions.
+
+| Action | Mouse or keyboard |
+| --- | --- |
+| Collapse or open navigation | Top-left menu or Ctrl+B. Below 58 columns use the tabs or F1–F5. |
+| Move or resize | Drag the terminal title bar or drag the lower-right triangle inward. Click Dock to reset. |
+| Maximize or restore | Square button or Ctrl+G |
+| Hide or restore | Minus button or Ctrl+N. The process continues running. |
+| Return to your shell | Terminal in the sidebar, Shell, Ctrl+T or `/shell` |
+| Use Python | Python or `/python`. Try `dt.slugify("Hello Desktop")`. |
+| Scroll back | Mouse wheel or Shift+PageUp and Shift+PageDown |
+| End one session | `exit` in the shell or `exit()` in Python. Enter restarts an ended session. |
+
+Use a mouse-enabled terminal for dragging. The embedded emulator handles standard interactive commands and ANSI colors. Some full-screen programs, alternate screens, graphics protocols and mouse reporting may behave differently from your native terminal. Pulse reserves F1–F5 and Ctrl+B/G/K/N/Q/T/Y, including inside the console. Ctrl+Q closes Pulse and its sessions, so save work first. A shell's `cd` does not change the directory of the other tools. Windows users can use WSL for PTY support.
 
 ## Keyboard tour
 
 Press Ctrl+K and enter `/home`, `/files`, `/jsonl`, `/health` or `/library`. Escape clears the command and returns focus to the active tool.
 
-Use F1–F5 or click the tabs. Tab and Shift+Tab move focus. Ctrl+R refreshes the dashboard and diagnostics. Ctrl+Q quits. Use `--no-motion` after either command to skip terminal animation.
+Use F1–F5 or click the sidebar or tabs. Outside the terminal, Tab and Shift+Tab move focus. Ctrl+R refreshes the dashboard and diagnostics. Ctrl+Q quits. Use `--no-motion` after either command to skip terminal animation.
 
 - **F1 Overview** reads the current directory's Git history for the current UTC year. Monthly totals run from January to December and wrap in narrow windows.
 - **F2 Files** accepts a directory and an optional glob. Press Enter with a blank glob for a shallow tree, or enter `*.py` for up to 100 recursive matches. The [filesystem exclusions](filesystem-utilities.md) apply.

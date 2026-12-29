@@ -69,7 +69,7 @@ def test_ascii_orbit_and_compact_layout():
             await pilot.resize_terminal(48, 30)
             await pilot.pause()
             assert not app.query_one("#orbit").display
-            await pilot.resize_terminal(90, 28)
+            await pilot.resize_terminal(90, 34)
             await pilot.pause()
             assert app.query_one("#orbit").display
             assert app.frame == 1
@@ -87,7 +87,8 @@ def test_command_switching():
         app = Workspace(no_motion=True)
         async with app.run_test(size=(80, 24)) as pilot:
             cmd = app.query_one("#command", Input)
-            assert app.focused == cmd
+            await pilot.pause()
+            assert app.focused.id == "pty"
             for name, tab in [
                 ("files", "files"),
                 ("jsonl", "dataset"),
@@ -148,9 +149,12 @@ def test_click_transition():
         async with app.run_test(size=(88, 28)) as pilot:
             await pilot.pause(0.4)
             before = app.transition_id
-            await pilot.click("#--content-tab-files")
+            await pilot.click("#nav-files")
             await pilot.pause(0.5)
             assert app.transition_id > before
+            await pilot.press("ctrl+b", "ctrl+b")
+            await pilot.pause(0.45)
+            assert app.query_one("#sidebar").region.x == 0
             assert not app.query_one("#wipe").display
 
     asyncio.run(run())

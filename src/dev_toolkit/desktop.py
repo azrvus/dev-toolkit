@@ -2,7 +2,6 @@
 
 import inspect
 import os
-import subprocess
 import sys
 from pathlib import Path
 
@@ -46,26 +45,12 @@ def terminal_command(python=False):
             sys.executable,
             "-i",
             "-c",
-            "import dev_toolkit as dt; print('Dev Toolkit loaded as dt. Try dt.slugify(\"Hello World\").')",
+            (
+                f"import sys; sys.path.insert(0, {str(Path(toolkit.__file__).resolve().parents[1])!r}); "
+                "import dev_toolkit as dt; print('Dev Toolkit loaded as dt. Try dt.slugify(\"Hello World\").')"
+            ),
         ]
     if os.name == "nt":
         return [os.environ.get("COMSPEC", "cmd.exe")]
     shell = os.environ.get("SHELL", "")
     return [shell if Path(shell).is_absolute() else "/bin/sh", "-i"]
-
-
-def launch(python=False):
-    """The child inherits the real terminal and owns its line editing."""
-    print(
-        "Type exit() to return to Pulse."
-        if python
-        else "Type exit to return to Pulse.",
-        flush=True,
-    )
-    process = subprocess.Popen(terminal_command(python))
-    while True:
-        try:
-            return process.wait()
-        except KeyboardInterrupt:
-            if process.poll() is not None:
-                return process.returncode

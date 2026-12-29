@@ -78,7 +78,7 @@ def main(args: Sequence[str] | None = None) -> int:
         try:
             from .tui import Workspace
         except ModuleNotFoundError as error:
-            if (error.name or "").split(".")[0] not in {"rich", "textual"}:
+            if (error.name or "").split(".")[0] not in {"rich", "textual", "pyte"}:
                 raise
             print(
                 "Install the interactive extra: pip install 'azrvus-dev-toolkit[tui]'",

@@ -17,7 +17,7 @@ Explore a project from your terminal, check a dataset without printing its recor
 
 *Pulse in Mono, checking the included invalid dataset.*
 
-Open **Shell** for a real terminal or **Python** to use the library as `dt`. Return with `exit` in the shell or `exit()` in Python. **Ctrl+K** focuses the command bar. **Ctrl+Y** changes themes. Use `dev-toolkit tui --no-motion` for a still workspace.
+Pulse opens a live shell inside the desktop on macOS and Linux. Drag the title bar to float it, resize from the lower-right corner or click **Dock**. Use **Ctrl+B** for the sidebar, **Ctrl+T** to focus the shell, **Ctrl+Y** for themes and **Ctrl+K** for commands. **Python** opens a separate session with the library loaded as `dt`.
 
 From a checkout of this branch, run
 
