@@ -1,0 +1,52 @@
+import asyncio
+
+import pytest
+
+
+def test_workspace(monkeypatch, tmp_path):
+    pytest.importorskip("textual")
+    from textual.widgets import Input, Static, TabbedContent
+
+    from dev_toolkit.tui import Workspace
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "input.jsonl").write_text('{"prompt":"secret"}\n')
+
+    async def run():
+        app = Workspace(no_motion=True)
+        async with app.run_test(size=(90, 28)) as pilot:
+            await app.workers.wait_for_complete()
+            assert "Unavailable" in str(app.query_one("#summary", Static).content)
+            await pilot.press("f2")
+            assert app.focused.id == "root"
+            app.query_one("#glob", Input).value = "*.jsonl"
+            await pilot.press("enter")
+            await app.workers.wait_for_complete()
+            assert "input.jsonl" in str(app.query_one("#matches", Static).content)
+            await pilot.press("f3")
+            app.query_one("#path", Input).value = "input.jsonl"
+            app.query_one("#keys", Input).value = "prompt,expected"
+            await pilot.press("enter")
+            await app.workers.wait_for_complete()
+            message = str(app.query_one("#result", Static).content)
+            assert "expected" in message and "secret" not in message
+            await pilot.press("f4")
+            assert app.query_one(TabbedContent).active == "system"
+            assert "Python" in str(app.query_one("#health", Static).content)
+            await pilot.press("f1", "ctrl+r")
+            assert app.frame == 1
+
+    asyncio.run(run())
+
+
+def test_animated_start():
+    pytest.importorskip("textual")
+    from dev_toolkit.tui import Workspace
+
+    async def run():
+        app = Workspace()
+        async with app.run_test() as pilot:
+            await pilot.pause(0.3)
+            assert app.frame > 1
+
+    asyncio.run(run())
