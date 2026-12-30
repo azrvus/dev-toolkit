@@ -70,3 +70,19 @@ def test_no_overwrite_creates_new_file(tmp_path):
     path = tmp_path / "new.json"
     assert write_json(path, [1, 2], overwrite=False) == path
     assert read_json(path) == [1, 2]
+
+
+@pytest.mark.parametrize("value", [{"label": "café"}, [1, None], "text", 42, 1.5, True, None])
+def test_all_json_top_level_values_roundtrip(tmp_path, value):
+    path = tmp_path / "value.json"
+    write_json(path, value)
+    assert read_json(path) == value
+
+
+def test_read_json_reports_malformed_input(tmp_path):
+    import json
+
+    path = tmp_path / "broken.json"
+    path.write_text("{broken", encoding="utf-8")
+    with pytest.raises(json.JSONDecodeError):
+        read_json(path)

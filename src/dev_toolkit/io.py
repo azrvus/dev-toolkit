@@ -12,8 +12,8 @@ def ensure_dir(dir_path: str | Path) -> Path:
     return path
 
 
-def read_json(file_path: str | Path) -> dict[str, Any]:
-    """Safely load and parse a JSON file."""
+def read_json(file_path: str | Path) -> Any:
+    """Load any JSON value, including arrays, scalars and null."""
     path = Path(file_path)
     if not path.exists():
         raise FileNotFoundError(f"Target JSON file does not exist: {path}")
