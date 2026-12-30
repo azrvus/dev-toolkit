@@ -1,5 +1,7 @@
 """Tests for file I/O utilities."""
 
+from pathlib import Path
+
 import pytest
 
 from dev_toolkit.io import ensure_dir, read_json, write_json
@@ -46,3 +48,25 @@ def test_serialization_failure_does_not_create_directories(tmp_path):
     with pytest.raises(ValueError, match="Circular reference"):
         write_json(path, cyclic)
     assert not path.parent.exists()
+
+
+def test_no_overwrite_handles_destination_created_during_open(tmp_path, monkeypatch):
+    path = tmp_path / "raced.json"
+    original_open = Path.open
+
+    def competing_open(self, mode="r", *args, **kwargs):
+        if self == path and mode in ("w", "x"):
+            with original_open(self, "w", encoding="utf-8") as stream:
+                stream.write("other writer")
+        return original_open(self, mode, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", competing_open)
+    with pytest.raises(FileExistsError):
+        write_json(path, {"new": True}, overwrite=False)
+    assert path.read_text(encoding="utf-8") == "other writer"
+
+
+def test_no_overwrite_creates_new_file(tmp_path):
+    path = tmp_path / "new.json"
+    assert write_json(path, [1, 2], overwrite=False) == path
+    assert read_json(path) == [1, 2]

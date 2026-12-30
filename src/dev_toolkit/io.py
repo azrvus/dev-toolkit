@@ -36,6 +36,6 @@ def write_json(
 
     serialized = json.dumps(data, indent=indent)
     ensure_dir(path.parent)
-    with path.open("w", encoding="utf-8") as f:
+    with path.open("w" if overwrite else "x", encoding="utf-8") as f:
         f.write(serialized)
     return path
