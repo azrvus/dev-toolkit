@@ -22,6 +22,10 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+tui = ["pyte>=0.8.2,<0.9", "textual>=8,<9", "rich>=14,<16"]
+recap = ["rich>=14,<16"]
+
 [project.scripts]
 dev-toolkit = "dev_toolkit.cli:main"
 

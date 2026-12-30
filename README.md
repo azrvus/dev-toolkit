@@ -1,9 +1,5 @@
 # Dev Toolkit
 
-![Dev Toolkit in use: finding a missing evaluation field, fixing the dataset, and validating again](docs/assets/linkedin-demo.png)
-
-*Actual terminal output from an installed development wheel, using synthetic support-evaluation data.*
-
 [![CI](https://github.com/azrvus/dev-toolkit/actions/workflows/ci.yml/badge.svg)](https://github.com/azrvus/dev-toolkit/actions)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 
@@ -12,6 +8,36 @@ CLI command: `dev-toolkit`.
 
 Python 3.11+ utilities with no runtime dependencies. Includes JSON file I/O,
 text helpers, validation, retries, caching, environment checks, and process tools.
+
+## Dev Toolkit 2.0 preview
+
+Explore a project from your terminal, check a dataset without printing its records, or turn local Git history into a portable annual report. The base package still has zero runtime dependencies.
+
+![Pulse in Zsh showing the active virtual environment, command history, tool library and bottom prompt](docs/assets/pulse.svg)
+
+*An interactive Zsh session using the included examples, with Aurora selected.*
+
+Pulse keeps the live shell prompt in a rounded composer below your command history. Pip, a tiny animated cat, shares the footer with the shortcut guide. **Ctrl+B** slides the tool library in and out. **F5** focuses its search field. **Ctrl+T** returns to your shell and **Ctrl+Y** changes the theme. The inline Python session loads the library as `dt`. [Shell integration and shortcuts](docs/recap.md)
+
+From a checkout of this branch, run
+
+```bash
+python -m pip install -e '.[tui,recap]'
+dev-toolkit tui
+dev-toolkit recap --year 2026 --html recap.html
+```
+
+| Shortcut | Workspace |
+| --- | --- |
+| F1 | Local activity by month, merges and active days |
+| F2 | Directory preview and recursive glob search |
+| F3 | JSONL validation with required fields |
+| F4 | Runtime, disk and tool diagnostics |
+| F5 | Search the Python library and inspect signatures |
+| F6 | Play a local track or direct radio stream with an installed player |
+| F7 | Preview colors, start a focus timer, generate UUIDs or hide Pip |
+
+[Read the keyboard and reporting guide](docs/recap.md) for optional GitHub repository statistics, account contributions, token exports and exact counting rules. The preview commands are not included in the published 0.1.0 package.
 
 ## Installation
 
@@ -95,6 +121,10 @@ no coverage percentage is claimed.
 [MIT](LICENSE).
 
 ## Validate LLM evaluation datasets
+
+![Dev Toolkit in use: finding a missing evaluation field, fixing the dataset, and validating again](docs/assets/linkedin-demo.png)
+
+*Actual terminal output from an installed development wheel, using synthetic support-evaluation data.*
 
 Check local UTF-8 JSONL without sending data anywhere. Each line must be a JSON
 object. Blank lines, empty files, malformed JSON, nonfinite numbers, missing keys,
