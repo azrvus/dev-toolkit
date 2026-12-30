@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 from functools import lru_cache
+from tempfile import TemporaryDirectory
 
 import pyte
 from rich.style import Style
@@ -12,7 +13,7 @@ from rich.text import Text
 from textual import events
 from textual.widgets import Static
 
-from .desktop import terminal_command
+from .prompt import command
 
 # Run after setsid in a fresh interpreter. Avoid preexec_fn in the threaded UI.
 _CHILD = """import os,sys,fcntl,termios
@@ -84,6 +85,7 @@ def cell_style(fg, bg, bold, italics, underscore, strike, reverse):
 
 
 class Console(Static, can_focus=True):
+    sweep = 0
     fd = None
     process = None
 
@@ -104,34 +106,46 @@ class Console(Static, can_focus=True):
             rows, cols = self.dimensions()
             termios.tcsetwinsize(slave, (rows, cols))
             os.set_blocking(master, False)
+            self.startup = TemporaryDirectory(prefix="pulse-")
+            args, env = command(self.startup.name, self.id == "repl")
             self.process = subprocess.Popen(
                 [
                     sys.executable,
                     "-IS",
                     "-c",
                     _CHILD,
-                    *terminal_command(self.id == "repl"),
+                    *args,
                 ],
                 stdin=slave,
                 stdout=slave,
                 stderr=slave,
                 start_new_session=True,
-                env={**os.environ, "TERM": "xterm-256color", "COLORTERM": "truecolor"},
+                env=env,
             )
         except OSError as exc:
             os.close(master)
+            if hasattr(self, "startup"):
+                self.startup.cleanup()
             self.update(f"Cannot open terminal: {exc}")
             return
         finally:
             os.close(slave)
+        self.context_supported = False
         self.fd = master
         self.pending = bytearray()
         self.emulator = pyte.HistoryScreen(cols, rows, history=1500)
         self.emulator.write_process_input = self.send
+        self.emulator.set_title = self.title_changed
         self.stream = pyte.ByteStream(self.emulator)
         self.loop = asyncio.get_running_loop()
         self.loop.add_reader(master, self.receive)
         self.paint()
+
+    def title_changed(self, title):
+        fields = title.split("\x1f")
+        if len(fields) == 4 and fields[0] == "PULSE" and fields[1].isdigit():
+            self.context_supported = True
+            self.app.context_changed(*fields[1:])
 
     def dimensions(self):
         return max(1, self.size.height), max(2, self.size.width)
@@ -175,9 +189,9 @@ class Console(Static, can_focus=True):
             return
         screen = self.emulator
         body = Text(no_wrap=True, overflow="crop")
+        rows = []
         for y in range(screen.lines):
-            if y:
-                body.append("\n")
+            row = Text(no_wrap=True, overflow="crop")
             line = screen.buffer[y]
             run = []
             previous = None
@@ -201,13 +215,79 @@ class Console(Static, can_focus=True):
                     ch.reverse != cursor,
                 )
                 if previous != style and run:
-                    body.append("".join(run), previous)
+                    row.append("".join(run), previous)
                     run.clear()
                 run.append(ch.data)
                 previous = style
             if run:
-                body.append("".join(run), previous)
+                row.append("".join(run), previous)
+            rows.append(row)
+        # Keep native line editing and terminal modes. Only rearrange display rows.
+        cy = min(screen.cursor.y, screen.lines - 1)
+        visible = max([cy] + [i for i, line in enumerate(rows) if line.plain.strip()])
+        prefix = (">>> ", "... ") if self.id == "repl" else ("❯ ",)
+        start = cy
+        while (
+            start
+            and not rows[start].plain.startswith(prefix)
+            and rows[start - 1].plain[-1:].strip()
+        ):
+            start -= 1
+        pinned = (
+            visible == cy
+            and rows[start].plain.startswith(prefix)
+            and screen.history.position == screen.history.size
+        )
+        if pinned:
+            active = rows[start : cy + 1]
+            rows = (
+                rows[:start] + [Text("") for _ in range(screen.lines - cy - 1)] + active
+            )
+            if start == 0 and self.id == "pty" and screen.lines >= 13:
+                art = self.app.welcome(screen.columns)
+                top = (screen.lines - len(active) - len(art)) // 2
+                if top > 0:
+                    rows[top : top + len(art)] = art
+            if start and screen.lines > cy + 1:
+                space = screen.lines - cy - 1
+                transcript = []
+                for line in rows[:start]:
+                    if transcript and space and line.plain.startswith(prefix):
+                        transcript.append(Text(""))
+                        space -= 1
+                    transcript.append(line)
+                rows = transcript + [Text("")] * space + active
+            for line in active:
+                line.stylize("on " + self.app.input_color)
+        last = next(
+            (
+                line
+                for line in reversed(rows[:start] if pinned else rows)
+                if line.plain.startswith(prefix)
+            ),
+            None,
+        )
+        for i, line in enumerate(rows):
+            if i:
+                body.append("\n")
+            if line.plain.startswith(prefix):
+                line.stylize("bold " + self.app.accent, 0, 2)
+                if not pinned or i < screen.lines - len(active):
+                    line.stylize("bold " + self.app.accent, 2, len(line.plain.rstrip()))
+                    line.stylize(
+                        "on " + self.app.input_color, 0, len(line.plain.rstrip())
+                    )
+            if self.sweep and line is last:
+                end = round(len(line.plain.rstrip()) * (9 - self.sweep) / 8)
+                line.stylize("bold #10131c on " + self.app.accent, max(0, end - 4), end)
+            body.append(line)
         self.update(body)
+
+    def advance(self):
+        self.sweep -= 1
+        self.paint()
+        if self.sweep:
+            self.set_timer(0.025, self.advance)
 
     def on_focus(self):
         self.paint()
@@ -243,6 +323,12 @@ class Console(Static, can_focus=True):
         if event.key in ("shift+pageup", "shift+pagedown"):
             self.scroll_history(event.key.endswith("up"))
             return
+        if event.key == "enter" and not self.app.still and not self.sweep:
+            self.sweep = 8
+            self.set_timer(0.04, self.advance)
+        if event.key == "enter" and self.context_supported:
+            self.app.busy = True
+            self.app.query_one("#state", Static).update("  Running")
         self.send(key_sequence(event, 32 in self.emulator.mode))
 
     def on_paste(self, event: events.Paste):
@@ -271,6 +357,10 @@ class Console(Static, can_focus=True):
         self.loop.remove_writer(self.fd)
         os.close(self.fd)
         self.fd = None
+        if self.id == "pty" and self.app.query("#state"):
+            self.app.busy = False
+            self.app.query_one("#state", Static).update("  Session ended")
+        self.startup.cleanup()
         try:
             self.process.wait(timeout=0.15)
         except subprocess.TimeoutExpired:

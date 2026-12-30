@@ -8,38 +8,35 @@ dev-toolkit tui
 dev-toolkit recap --year 2026 --html activity.html
 ```
 
-## Desktop
+## Terminal workspace
 
-Pulse opens in **Aurora**. Each tool has its own color tile and matching window title. Click the current theme name or press Ctrl+Y to cycle through Mono, Aurora and Ember. You can also enter `/theme aurora`, `/theme ember` or `/theme mono` in the command bar. Themes last for the current session. Windows unfold with an ASCII trail. The animated sidebar artwork hides in short terminals. Use `dev-toolkit tui --no-motion` to disable motion.
+Start typing in the bottom prompt. Enter sends the line to your interactive shell. Completed commands and output appear together above the prompt. The shell handles history, completion, line editing and interrupts. Use the mouse wheel or Shift+PageUp and Shift+PageDown to review scrollback. Type `exit` to end a session and press Enter to restart it.
 
-### Embedded terminal (macOS and Linux)
+On macOS and Linux, Pulse uses a local pseudo-terminal and pyte. Bash and Zsh use temporary startup files that source your existing interactive settings and install a Pulse prompt for this session. Your startup files stay unchanged. The header displays the shell directory, active virtual environment or Conda prefix, and last exit status. The Python tab has a separate process and working directory. File and Git tools resolve relative paths from the directory where you launched Pulse.
 
-The terminal starts in the current directory and takes keyboard focus. It uses a local pseudo-terminal and pyte. Your configured interactive shell runs with your permissions, including normal startup scripts. The shell and the Python console each have their own state. Commands run in the focused console. The command bar only routes Pulse actions.
+Other shells, custom prompt frameworks, multiline editing and full-screen terminal apps can behave differently. The pinned layout relies on the Pulse prompt being visible. When another program controls the screen, Pulse displays the terminal grid directly. Resizing can clip previously printed long lines. Use WSL on Windows.
 
-| Action | Mouse or keyboard |
-| --- | --- |
-| Collapse or open navigation | Top-left menu or Ctrl+B. Below 58 columns use Ctrl+K or F1–F5. |
-| Move or resize | Drag any tool by its title bar or resize it with the triangle in its lower-right corner. Click an exposed window to bring it forward. |
-| Maximize or restore | Square button or Ctrl+G |
-| Minimize | Minus button or Ctrl+N. Reopen the tool from the sidebar with its contents and position intact. |
-| Show desktop | Ctrl+T hides all tools and focuses the shell. Press it again to restore the group. Click the shell to type without hiding windows. |
-| Use Python | Python or `/python`. Try `dt.slugify("Hello Desktop")`. |
-| Scroll back | Mouse wheel or Shift+PageUp and Shift+PageDown |
-| End one session | `exit` in the shell or `exit()` in Python. Enter restarts an ended session. |
+## Tool sidebar
 
-Use a mouse-enabled terminal for dragging. The embedded emulator handles standard interactive commands and ANSI colors. Some full-screen programs, alternate screens, graphics protocols and mouse reporting may behave differently from your native terminal. Pulse reserves F1–F5 and Ctrl+B/G/K/N/Q/T/Y, including inside the console. Ctrl+Q closes Pulse and its sessions, so save work first. A shell's `cd` does not change the directory of the other tools. Windows users can use WSL for PTY support.
+Press Ctrl+B or click the Pulse menu. Click the colored shortcuts for Activity, Files, JSONL, Health and Library, or use F1–F5. F5 focuses the search field. Search by category or public API name. Press Enter to focus matches, then select a tool to inspect its signature and description. Click Python to use the library interactively, for example `dt.slugify("Hello World")`. The shell keeps running.
 
 ## Keyboard tour
 
-Press Ctrl+K and enter `/home`, `/files`, `/jsonl`, `/health` or `/library`. Escape clears the command and returns focus to the active tool.
+| Key | Action |
+| --- | --- |
+| Ctrl+B | Slide the sidebar in or out |
+| Ctrl+T | Return focus to the shell |
+| Ctrl+K | Open the Pulse command field for `/files`, `/jsonl`, `/library`, `/health`, `/home`, `/shell` or `/python` |
+| Ctrl+Y | Rotate Aurora, Ember and Mono. Use `/theme mono` to select a theme directly. |
+| Ctrl+Q | Close Pulse and its sessions. Save your work first. |
 
-Use F1–F5 or click the sidebar tiles. Outside the terminal, Tab and Shift+Tab move focus. Ctrl+R refreshes the dashboard and diagnostics. Ctrl+Q quits. Use `--no-motion` after either command to skip terminal animation.
+These shortcuts and F1–F5 are reserved inside the console. Outside the console, Ctrl+R refreshes diagnostics and Git activity. Use `dev-toolkit tui --no-motion` to disable the ASCII animation, command highlight sweep and sidebar slide.
 
 - **F1 Overview** reads the current directory's Git history for the current UTC year. Monthly totals run from January to December and wrap in narrow windows.
 - **F2 Files** accepts a directory and an optional glob. Press Enter with a blank glob for a shallow tree, or enter `*.py` for up to 100 recursive matches. The [filesystem exclusions](filesystem-utilities.md) apply.
 - **F3 JSONL** accepts a local file and comma-separated required keys. Try `examples/eval-invalid.jsonl` with `prompt, expected`. Enter shows the first 50 errors without displaying records. Use the CLI for all errors or keys containing commas.
 - **F4 Diagnostics** shows Python, OS, free disk space and executable discovery. Finding gh does not establish authentication.
-- **F5 Library** filters public functions and classes by name. Search for `slugify` to see its signature and description. Press Enter to scroll the results or open Python to call a function.
+- **F5 Library** filters public functions and classes by name. Search for `slugify` to see its signature and description. Select a result for details or open Python to call the function.
 
 ## Choose the sources
 

@@ -13,11 +13,11 @@ text helpers, validation, retries, caching, environment checks, and process tool
 
 Explore a project from your terminal, check a dataset without printing its records, or turn local Git history into a portable annual report. The base package still has zero runtime dependencies.
 
-![Pulse showing two validation errors for the included invalid dataset](docs/assets/pulse.svg)
+![Pulse in Zsh showing the active virtual environment, command history, tool library and bottom prompt](docs/assets/pulse.svg)
 
-*Aurora with Files and JSONL open over a live shell.*
+*An interactive Zsh session using the included examples, with Aurora selected.*
 
-On macOS and Linux, the terminal fills the desktop. Click a sidebar tile to open a tool, drag its colored title bar to move it and resize from the lower-right corner. **Ctrl+T** hides all windows and restores them on the next press. Use **Ctrl+B** for the sidebar, **Ctrl+Y** for themes and **Ctrl+K** for commands. **Python** opens a separate session with the library loaded as `dt`.
+Pulse puts the current prompt at the bottom and groups previous commands with their output above it. **Ctrl+B** slides the tool library in and out. **F5** focuses its search field. **Ctrl+T** returns to your shell and **Ctrl+Y** changes the theme. The inline Python session loads the library as `dt`. [Shell integration and shortcuts](docs/recap.md)
 
 From a checkout of this branch, run
 

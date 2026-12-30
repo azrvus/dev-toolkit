@@ -31,7 +31,7 @@ def test_workspace(monkeypatch, tmp_path):
             message = str(app.query_one("#result", Static).content)
             assert "expected" in message and "secret" not in message
             await pilot.press("f4")
-            assert app.stack[-1] == "system"
+            assert app.query_one("#panes").current == "system"
             assert "Python" in str(app.query_one("#health", Static).content)
             await pilot.press("f1", "ctrl+r")
             assert app.frame == 1
@@ -63,6 +63,7 @@ def test_ascii_orbit_and_compact_layout():
     async def run():
         app = Workspace(no_motion=True)
         async with app.run_test(size=(90, 28)) as pilot:
+            await pilot.press("ctrl+b")
             await pilot.resize_terminal(90, 18)
             await pilot.pause()
             assert not app.query_one("#orbit").display
@@ -99,11 +100,11 @@ def test_command_switching():
                 assert app.focused == cmd
                 cmd.value = "/" + name
                 await pilot.press("enter")
-                assert app.stack[-1] == tab
+                assert app.query_one("#panes").current == tab
             await pilot.press("ctrl+k")
             cmd.value = "/unknown"
             await pilot.press("enter")
-            assert app.stack[-1] == "home"
+            assert app.query_one("#panes").current == "home"
             assert cmd.placeholder.startswith("Try")
             await pilot.press("escape")
             assert app.focused != cmd
@@ -129,33 +130,42 @@ def test_desktop_library_and_theme():
             cmd.value = "/theme mono"
             await pilot.press("enter", "f5")
             assert app.palette == "Mono"
-            assert app.stack[-1] == "library"
             assert app.focused.id == "search"
             app.focused.value = "dt.slugify"
-            await pilot.pause()
+            await pilot.press("enter", "enter")
             listing = app.query_one("#catalog", Static).content.plain
             assert "dt.slugify(" in listing and "dt.is_email" not in listing
-            assert app.query_one("#" + app.stack[-1]).step == 10
+            assert app.query_one("#info").display
+            assert app.frame == 1
 
     asyncio.run(run())
 
 
-def test_click_transition():
+def test_library_index():
+    pytest.importorskip("textual")
+    import dev_toolkit as dt
+    from dev_toolkit.tui import options
+
+    names = [option.id[3:] for option in options("", "Aurora") if option.id]
+    assert sorted(names) == sorted(n for n in dt.__all__ if callable(getattr(dt, n)))
+
+
+def test_slide_interrupt():
     pytest.importorskip("textual")
     from dev_toolkit.tui import Workspace
 
     async def run():
         app = Workspace()
         async with app.run_test(size=(88, 28)) as pilot:
-            await pilot.pause(0.4)
-            before = app.transition_id
-            await pilot.click("#nav-files")
-            await pilot.pause(0.5)
-            assert app.transition_id > before
-            await pilot.press("ctrl+b", "ctrl+b")
-            await pilot.pause(0.45)
+            await pilot.click("#menu")
+            await pilot.pause(0.35)
             assert app.query_one("#sidebar").region.x == 0
-            assert app.query_one("#" + app.stack[-1]).step == 10
+            await pilot.click("#nav-files")
+            assert app.focused.id == "root"
+            await pilot.press("ctrl+b", "ctrl+b", "ctrl+b")
+            await pilot.pause(0.4)
+            assert not app.query_one("#sidebar").display
+            assert app.focused.id == "pty"
 
     asyncio.run(run())
 
