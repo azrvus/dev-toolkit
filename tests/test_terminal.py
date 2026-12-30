@@ -47,10 +47,11 @@ def test_prompt_tracks_context(shell_name, tmp_path, monkeypatch):
                     shell.fd is not None
                     and shell.context_supported
                     and lines()
-                    and lines()[-1].startswith("❯ ")
+                    and lines()[-2].startswith("│ ❯ ")
                 )
             )
             assert len(lines()) == shell.size.height
+            assert lines()[-1].endswith("╯") and lines()[-3].startswith("╭")
             shell.send("cd 'project space'\r")
             await wait_for(lambda: app.folder.endswith("project space"))
             shell.send("source .venv/bin/activate\r")
@@ -64,7 +65,7 @@ def test_prompt_tracks_context(shell_name, tmp_path, monkeypatch):
             shell.send("deactivate\r")
             await wait_for(lambda: not app.env)
             shell.send("echo draft")
-            await wait_for(lambda: "echo draft" in lines()[-1])
+            await wait_for(lambda: "echo draft" in lines()[-2])
             await pilot.press("ctrl+b")
             assert app.focused == shell
             await pilot.press("enter")

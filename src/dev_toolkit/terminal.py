@@ -148,6 +148,8 @@ class Console(Static, can_focus=True):
             self.app.context_changed(*fields[1:])
 
     def dimensions(self):
+        if self.size.height >= 6 and self.size.width >= 16:
+            return self.size.height - 2, self.size.width - 4
         return max(1, self.size.height), max(2, self.size.width)
 
     def on_resize(self):
@@ -280,7 +282,19 @@ class Console(Static, can_focus=True):
             if self.sweep and line is last:
                 end = round(len(line.plain.rstrip()) * (9 - self.sweep) / 8)
                 line.stylize("bold #10131c on " + self.app.accent, max(0, end - 4), end)
-            body.append(line)
+            framed = pinned and screen.lines + 2 == self.size.height
+            if framed and i >= screen.lines - len(active):
+                edge = self.app.accent if self.has_focus else "#778195"
+                rule = "─" * (screen.columns + 2)
+                if i == screen.lines - len(active):
+                    body.append("╭" + rule + "╮\n", edge)
+                body.append("│ ", edge)
+                body.append(line)
+                body.append(" │", edge)
+                if i == screen.lines - 1:
+                    body.append("\n╰" + rule + "╯", edge)
+            else:
+                body.append(line)
         self.update(body)
 
     def advance(self):

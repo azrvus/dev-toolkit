@@ -54,3 +54,34 @@ def terminal_command(python=False):
         return [os.environ.get("COMSPEC", "cmd.exe")]
     shell = os.environ.get("SHELL", "")
     return [shell if Path(shell).is_absolute() else "/bin/sh", "-i"]
+
+
+def kitten(frame, playing, busy):
+    """Pip blinks, follows commands and bobs to music."""
+    eyes = "-.-" if frame % 66 >= 62 else ">.<" if busy else "o.o"
+    note = ("♫", "♪")[frame // 5 % 2] if playing else " "
+    shift = " " if playing and frame // 5 % 2 else ""
+    tail = ("~", "∿", "⌁", "∿")[frame // 8 % 4]
+    return f"{shift}{note} /\\_/\\\n{shift} ({eyes}) {tail}"
+
+
+def swatches(value):
+    from colorsys import rgb_to_hls
+
+    value = value.strip().removeprefix("#")
+    if len(value) == 3:
+        value = "".join(c * 2 for c in value)
+    if len(value) != 6 or any(c not in "abcdefABCDEF0123456789" for c in value):
+        raise ValueError("Enter #RGB or #RRGGBB")
+    rgb = tuple(bytes.fromhex(value))
+    h, l, s = rgb_to_hls(*(c / 255 for c in rgb))
+    result = Text()
+    for tint in (-0.5, -0.25, 0, 0.25, 0.5):
+        color = "#" + "".join(
+            f"{round(c * (1 - abs(tint)) + 255 * max(tint, 0)):02x}" for c in rgb
+        )
+        result.append("      ", style="on " + color)
+    result.append(
+        f"\n\n#{value.upper()}\nrgb{rgb}\nhsl({round(h * 360) % 360} {round(s * 100)}% {round(l * 100)}%)"
+    )
+    return result

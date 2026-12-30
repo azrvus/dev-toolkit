@@ -3,6 +3,8 @@
 import os
 import platform
 import shutil
+import time
+import uuid
 from datetime import UTC, datetime
 from itertools import islice
 from math import cos, sin
@@ -22,7 +24,8 @@ import dev_toolkit as toolkit
 
 from ._version import __version__
 from .analytics import git_activity
-from .desktop import THEMES, catalog
+from .audio import Player
+from .desktop import THEMES, catalog, kitten, swatches
 from .jsonl import validate_jsonl
 from .path_utils import find_files, get_tree
 from .recap import MONTHS
@@ -36,6 +39,8 @@ ROUTES = {
     "jsonl": "dataset",
     "health": "system",
     "library": "library",
+    "music": "music",
+    "utils": "utils",
 }
 
 
@@ -149,6 +154,8 @@ APPS = {
     "dataset": ("{}", "JSONL"),
     "system": ("++", "Health"),
     "library": ("[]", "Library"),
+    "music": ("♫", "Music & radio"),
+    "utils": ("✦", "Quick tools"),
 }
 
 
@@ -213,7 +220,7 @@ class Workspace(App):
     #sidehead { height: 3; padding: 1 0; }
     #sidehead Static { width: 1fr; text-style: bold; }
     #apps { height: 3; }
-    #apps Button { width: 1fr; padding: 0; margin-right: 1; color: #090e18; text-style: bold; }
+    #apps Button { width: 1fr; min-width: 1; padding: 0; margin-right: 1; color: #090e18; text-style: bold; }
     #apps Button:hover { background: white; }
     ContentSwitcher { height: 1fr; }
     #search, .entry, #command { margin-bottom: 1; }
@@ -231,10 +238,23 @@ class Workspace(App):
     Button.active { background:#293448; color: #91ffcd; }
     Console { height: 1fr; width: 1fr; }
     #repl, #command { display: none; }
-    #footer { height: 3; padding: 1 2; background: #111520; color: #acb6cd; }
-    #orbit { width: 19; }
+    #footer { height: 3; padding: 0 2; background: #111520; color: #acb6cd; }
+    #orbit { width: 12; }
+    #pet { width: 12; height: 2; }
+
+    #hint, #orbit { margin-top: 1; }
+    Screen.small #pet { display:none; }
+    Screen.small #hint { margin-top:0; }
+    #music Button, #utils Button { background:#30384a; margin:1 1 1 0; }
+    #music Button:hover, #utils Button:hover { background:#475571; }
+    #transport { height:3; }
+    #playing, #colors { margin-bottom:1; }
+    #sound { max-width: 20; }
+    #main.narrow #sound, #main.narrow #state { display:none; }
+    Screen.small #sound, Screen.small #state {display:none;}
+
     #palette { width: 16; }
-    #hint { width: 1fr; }
+    #hint { width: 1fr; height:1; }
     VerticalScroll { scrollbar-size: 1 1; }
     Screen.small #top, Screen.small #footer, Screen.small #strip { height:1; padding:0; }
     Screen.small #main { padding:0 1; }
@@ -260,6 +280,9 @@ class Workspace(App):
         self.sidebar_open = False
         self.session = "pty"
         self.generation = 0
+        self.player = Player()
+        self.pet_visible = True
+        self.deadline = None
 
     @property
     def accent(self):
@@ -290,6 +313,27 @@ class Workspace(App):
                         yield OptionList(id="items")
                         with VerticalScroll(id="info"):
                             yield Static(id="catalog", markup=False)
+                    with VerticalScroll(id="music"):
+                        yield Static("Local track or radio stream\n")
+                        yield Input(placeholder="~/Music/… or https://…", id="source")
+                        with Horizontal(id="transport"):
+                            yield Button("Play", id="play")
+                            yield Button("Pause", id="pause")
+                            yield Button("Stop", id="stop")
+                        yield Static("No audio playing", id="playing", markup=False)
+                        yield Static(
+                            "Use a direct stream URL. Radio requires mpv or ffplay. Local files also work with afplay on macOS."
+                        )
+                    with VerticalScroll(id="utils"):
+                        yield Static("Palette  /  HEX\n")
+                        yield Input("#51e2ce", id="hex")
+                        yield Static(swatches("#51e2ce"), id="colors")
+                        yield Static("Focus session")
+                        yield Button("Start 25 min", id="focus-clock")
+                        yield Static("UUID v4")
+                        yield Button("Generate", id="generate")
+                        yield Input(id="uuid-value", placeholder="Generated ID")
+                        yield Button("Hide Pip", id="toggle-pet")
                     with VerticalScroll(id="home"):
                         yield Static(id="summary", markup=False)
                     with VerticalScroll(id="system"):
@@ -317,26 +361,30 @@ class Workspace(App):
                                 )
             with Vertical(id="main"):
                 with Horizontal(id="strip"):
-                    yield Button("01  Shell", id="shell", classes="active")
-                    yield Button("02  Python", id="python")
+                    yield Button("›  Shell", id="shell", classes="active")
+                    yield Button("◇  Python", id="python")
                     yield Static(id="state")
+                    yield Button("♫  Music", id="sound")
                     yield Button("Tools  ^B", id="tools")
                 yield Console(id="pty", markup=False)
                 yield Console(id="repl", markup=False)
                 yield Input(
                     id="command",
-                    placeholder="/files  /jsonl  /library  /health  /home  /theme",
+                    placeholder="/files  /jsonl  /library  /health  /music  /utils  /pet",
                 )
         with Horizontal(id="footer"):
             yield Static(
-                " ^B Tools    ^T Shell    ^K Commands    ^Y Theme    ^Q Quit", id="hint"
+                " ^K Commands    F5 Library    F7 Quick tools    ^Y Theme    ^Q Quit",
+                id="hint",
             )
             yield Static(id="orbit")
+            yield Static(id="pet")
 
     def on_mount(self):
         self.query_one("#sidebar").display = False
         self.set_palette(self.palette)
         self.tick_brand()
+        self.set_interval(0.5, self.tick_status)
         if self.still:
             self.animation_level = "none"
         else:
@@ -345,6 +393,7 @@ class Workspace(App):
         self.action_terminal()
 
     def on_resize(self, event):
+        self.fit_tabs()
         self.screen.set_class(event.size.width < 76 or event.size.height < 23, "small")
         if self.query("#context"):
             self.header()
@@ -355,15 +404,17 @@ class Workspace(App):
         if not self.query("#orbit"):
             return
         line = Text()
-        for i in range(18):
+        for i in range(10):
             level = round(
                 3.5
                 + 3.5
                 * sin(i * 0.33 - self.frame * 0.17)
                 * cos(i * 0.14 + self.frame * 0.045)
             )
-            line.append(" .:-=+*#"[level], style=THEMES[self.palette][i // 5])
+            line.append("▁▂▃▄▅▆▇█"[level], style=THEMES[self.palette][i % 4])
         self.query_one("#orbit", Static).update(line)
+        if self.frame % 4 == 0:
+            self.draw_pet()
         self.frame += 1
         if self.busy:
             self.query_one("#state", Static).update(
@@ -372,13 +423,79 @@ class Workspace(App):
         if self.frame <= 26 and self.frame % 2 == 0 and not self.still:
             self.query_one("#pty", Console).paint()
 
+    def draw_pet(self):
+        playing = self.player.process is not None and not self.player.paused
+        pose = kitten(0 if self.still else self.frame, playing, self.busy)
+        self.query_one("#pet", Static).update(Text(pose, style=self.accent))
+
+    def toggle_pet(self):
+        self.pet_visible = not self.pet_visible
+        self.query_one("#pet").styles.visibility = (
+            "visible" if self.pet_visible else "hidden"
+        )
+        self.query_one("#toggle-pet", Button).label = (
+            "Hide Pip" if self.pet_visible else "Show Pip"
+        )
+
+    def on_unmount(self):
+        self.player.stop()
+
+    def tick_status(self):
+        if message := self.player.finished():
+            self.audio_status(message)
+        if self.deadline is not None:
+            seconds = max(0, int(self.deadline - time.monotonic() + 0.999))
+            if not seconds:
+                self.notify("Focus session complete")
+                self.deadline = None
+            self.query_one("#focus-clock", Button).label = (
+                f"Cancel   {seconds // 60:02}:{seconds % 60:02}"
+                if seconds
+                else "Start 25 min"
+            )
+
+    def audio_status(self, message):
+        active = self.player.process is not None
+        title = ("Ⅱ  " if self.player.paused else "♫  ") + self.player.label
+        self.query_one("#sound", Button).label = Text(
+            title if active else "♫  Music", no_wrap=True, overflow="ellipsis"
+        )
+        self.query_one("#pause", Button).label = (
+            "Resume" if self.player.paused else "Pause"
+        )
+        self.query_one("#playing", Static).update(
+            message or (title if active else "Stopped")
+        )
+        self.draw_pet()
+
+    def audio_action(self, key):
+        try:
+            if key == "play":
+                self.player.play(self.query_one("#source", Input).value, self.folder)
+            elif key == "pause":
+                self.player.toggle()
+            else:
+                self.player.stop()
+        except (ValueError, OSError, RuntimeError) as exc:
+            self.audio_status(
+                str(exc)
+                if isinstance(exc, ValueError)
+                else "Unable to open audio source or player."
+            )
+        else:
+            self.audio_status("")
+
     def welcome(self, width):
         if width < 38:
             return []
         lines = orbit(self.frame, self.palette).split("\n")
+        for line in lines:
+            line.plain = line.plain.translate(str.maketrans(" .:-=+*#", "  ░░▒▒▓█"))
         title = Text("Pulse", style="bold white")
-        title.append("   /   Shell", style=self.accent)
-        lines.extend([Text(""), title, Text("Ctrl+B   Explore tools", style=MUTED)])
+        title.append("  /  Dev Toolkit", style=self.accent)
+        lines.extend(
+            [Text(""), title, Text("Ctrl+B  Library     Ctrl+K  Commands", style=MUTED)]
+        )
         for row in lines:
             row.pad_left((width - row.cell_len) // 2)
         return lines
@@ -427,8 +544,14 @@ class Workspace(App):
         elif not self.sidebar_open:
             side.display = False
 
+    def fit_tabs(self):
+        if self.query("#main"):
+            width = self.size.width - (self.side_width() if self.sidebar_open else 0)
+            self.query_one("#main").set_class(width < 65, "narrow")
+
     def action_sidebar(self):
         self.sidebar_open = not self.sidebar_open
+        self.fit_tabs()
         self.generation += 1
         side = self.query_one("#sidebar")
         side.styles.width = self.side_width()
@@ -443,9 +566,13 @@ class Workspace(App):
             self.action_sidebar()
         self.query_one("#panes", ContentSwitcher).current = panel
         self.query_one("#side-title", Static).update(APPS[panel][1])
-        target = {"files": "root", "dataset": "path", "library": "search"}.get(
-            panel, panel
-        )
+        target = {
+            "music": "source",
+            "utils": "hex",
+            "files": "root",
+            "dataset": "path",
+            "library": "search",
+        }.get(panel, panel)
         self.call_after_refresh(self.query_one("#" + target).focus)
 
     def action_terminal(self, python=False):
@@ -480,6 +607,7 @@ class Workspace(App):
         for i, key in enumerate(APPS):
             self.query_one("#nav-" + key).styles.background = THEMES[name][i % 4]
         self.header()
+        self.draw_pet()
         self.filter_tools(self.query_one("#search", Input).value)
         self.query_one("#" + self.session, Console).paint()
 
@@ -505,10 +633,30 @@ class Workspace(App):
     def on_input_changed(self, event: Input.Changed):
         if event.input.id == "search":
             self.filter_tools(event.value)
+        elif event.input.id == "hex":
+            try:
+                content = swatches(event.value)
+            except ValueError as exc:
+                content = Text(str(exc))
+            self.query_one("#colors", Static).update(content)
 
     def on_button_pressed(self, event):
         key = event.button.id
-        if key in ("tools", "menu", "close"):
+        if key == "sound":
+            self.action_panel("music")
+        elif key in ("play", "pause", "stop"):
+            self.audio_action(key)
+        elif key == "toggle-pet":
+            self.toggle_pet()
+        elif key == "generate":
+            field = self.query_one("#uuid-value", Input)
+            field.value = str(uuid.uuid4())
+            field.focus()
+            field.action_select_all()
+        elif key == "focus-clock":
+            self.deadline = time.monotonic() + 1500 if self.deadline is None else None
+            event.button.label = "Cancel   25:00" if self.deadline else "Start 25 min"
+        elif key in ("tools", "menu", "close"):
             self.action_sidebar()
             self.query_one("#" + self.session).focus()
         elif key == "palette":
@@ -535,8 +683,17 @@ class Workspace(App):
         if event.input.id == "search":
             self.query_one("#items").focus()
             return
+        if event.input.id == "source":
+            self.audio_action("play")
+            return
+        if event.input.id in ("uuid-value", "hex"):
+            return
         if event.input.id == "command":
             name = event.value.strip().lower().removeprefix("/")
+            if name == "pet":
+                self.toggle_pet()
+                self.action_terminal(self.session == "repl")
+                return
             if name in ("shell", "python", "theme") or name.startswith("theme "):
                 self.hide_command()
                 self.query_one("#" + self.session).focus()
@@ -559,7 +716,9 @@ class Workspace(App):
                 event.input.placeholder = "Try /home, /files, /jsonl or /health"
                 return
             event.input.value = ""
-            event.input.placeholder = "/home   /files   /jsonl   /health   /library"
+            event.input.placeholder = (
+                "/home  /files  /jsonl  /health  /library  /music  /utils  /pet"
+            )
             self.action_panel(ROUTES[name])
             return
         files = event.input.id in ("root", "glob")

@@ -17,7 +17,7 @@ Explore a project from your terminal, check a dataset without printing its recor
 
 *An interactive Zsh session using the included examples, with Aurora selected.*
 
-Pulse puts the current prompt at the bottom and groups previous commands with their output above it. **Ctrl+B** slides the tool library in and out. **F5** focuses its search field. **Ctrl+T** returns to your shell and **Ctrl+Y** changes the theme. The inline Python session loads the library as `dt`. [Shell integration and shortcuts](docs/recap.md)
+Pulse keeps the live shell prompt in a rounded composer below your command history. Pip, a tiny animated cat, shares the footer with the shortcut guide. **Ctrl+B** slides the tool library in and out. **F5** focuses its search field. **Ctrl+T** returns to your shell and **Ctrl+Y** changes the theme. The inline Python session loads the library as `dt`. [Shell integration and shortcuts](docs/recap.md)
 
 From a checkout of this branch, run
 
@@ -34,6 +34,8 @@ dev-toolkit recap --year 2026 --html recap.html
 | F3 | JSONL validation with required fields |
 | F4 | Runtime, disk and tool diagnostics |
 | F5 | Search the Python library and inspect signatures |
+| F6 | Play a local track or direct radio stream with an installed player |
+| F7 | Preview colors, start a focus timer, generate UUIDs or hide Pip |
 
 [Read the keyboard and reporting guide](docs/recap.md) for optional GitHub repository statistics, account contributions, token exports and exact counting rules. The preview commands are not included in the published 0.1.0 package.
 
