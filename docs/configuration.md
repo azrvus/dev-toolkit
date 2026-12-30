@@ -65,3 +65,6 @@ Replacement installs the temporary file's permissions rather than preserving
 an existing file's metadata. A destination symlink is replaced, rather than
 writing through to its referent. Review these semantics before saving over
 shared configuration paths. Only save JSON-serializable values.
+
+For standalone arrays, scalars or objects, see the [JSON file helpers](json-files.md)
+and their explicit overwrite and failure semantics.
