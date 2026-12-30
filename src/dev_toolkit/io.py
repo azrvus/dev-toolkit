@@ -34,7 +34,8 @@ def write_json(
             f"File already exists and overwrite is set to False: {path}"
         )
 
+    serialized = json.dumps(data, indent=indent)
     ensure_dir(path.parent)
     with path.open("w", encoding="utf-8") as f:
-        json.dump(data, f, indent=indent)
+        f.write(serialized)
     return path

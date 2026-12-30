@@ -29,3 +29,20 @@ def test_write_json_no_overwrite(tmp_path):
 
     with pytest.raises(FileExistsError):
         write_json(target_file, {"new": "value"}, overwrite=False)
+
+
+def test_invalid_json_data_preserves_existing_file(tmp_path):
+    path = tmp_path / "data.json"
+    path.write_text('{"original": true}', encoding="utf-8")
+    with pytest.raises(TypeError):
+        write_json(path, {"invalid": object()})
+    assert path.read_text(encoding="utf-8") == '{"original": true}'
+
+
+def test_serialization_failure_does_not_create_directories(tmp_path):
+    path = tmp_path / "missing" / "data.json"
+    cyclic = []
+    cyclic.append(cyclic)
+    with pytest.raises(ValueError, match="Circular reference"):
+        write_json(path, cyclic)
+    assert not path.parent.exists()
