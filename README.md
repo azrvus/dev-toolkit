@@ -113,10 +113,21 @@ dev-toolkit validate-jsonl examples/eval-invalid.jsonl --required-key prompt --r
 The command checks JSON structure and key presence, not semantic correctness or
 model quality. File-level errors use `file:` instead of a line number.
 
+Use `--reject-duplicates` to detect repeated object keys, including keys in
+nested objects. Without this option, duplicate keys are accepted for backward
+compatibility. Numbers that overflow the Python float range are rejected. See the
+[JSONL guide](docs/jsonl-validation.md) for examples.
+
+```bash
+dev-toolkit validate-jsonl examples/eval-valid.jsonl --reject-duplicates
+```
+
 ```python
 from dev_toolkit import validate_jsonl
 
-for issue in validate_jsonl("examples/eval-valid.jsonl", required_keys=["prompt"]):
+for issue in validate_jsonl(
+    "examples/eval-valid.jsonl", required_keys=["prompt"], reject_duplicates=True
+):
     print(issue.line, issue.message)
 ```
 
