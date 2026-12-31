@@ -74,3 +74,14 @@ def test_duplicate_keys_are_optional_and_checked_at_every_depth(tmp_path):
     issues = list(validate_jsonl(path, reject_duplicates=True))
     assert [issue.line for issue in issues] == [1, 2]
     assert all("duplicate object key" in issue.message for issue in issues)
+
+
+def test_cli_reject_duplicates_flag(tmp_path, capsys):
+    path = tmp_path / "duplicates.jsonl"
+    path.write_text('{"key":1,"key":2}', encoding="utf-8")
+    assert main(["validate-jsonl", str(path)]) == 0
+    capsys.readouterr()
+    assert main(["validate-jsonl", str(path), "--reject-duplicates"]) == 1
+    output = capsys.readouterr()
+    assert output.out == ""
+    assert "line 1: duplicate object key" in output.err

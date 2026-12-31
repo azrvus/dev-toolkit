@@ -42,6 +42,10 @@ def parse_args(args: Sequence[str] | None = None) -> argparse.Namespace:
         "--required-key", action="append", default=[], metavar="KEY",
         help="require a top-level key (repeat for multiple keys)",
     )
+    validate.add_argument(
+        "--reject-duplicates", action="store_true",
+        help="reject repeated keys in any JSON object",
+    )
     return parser.parse_args(args)
 
 
@@ -52,7 +56,11 @@ def main(args: Sequence[str] | None = None) -> int:
         print(_SIGNATURES[parsed_args.command], flush=True)
     if parsed_args.command == "validate-jsonl":
         invalid = False
-        for issue in validate_jsonl(parsed_args.path, parsed_args.required_key):
+        for issue in validate_jsonl(
+            parsed_args.path,
+            parsed_args.required_key,
+            reject_duplicates=parsed_args.reject_duplicates,
+        ):
             invalid = True
             location = f"line {issue.line}" if issue.line else "file"
             print(f"{location}: {issue.message}", file=sys.stderr)
