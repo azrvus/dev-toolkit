@@ -62,3 +62,15 @@ def test_invalid_cli_does_not_echo_record(tmp_path, capsys):
     assert "line 2: invalid JSON" in output.err
     assert "sensitive-value" not in output.err
     assert output.out == ""
+
+
+def test_duplicate_keys_are_optional_and_checked_at_every_depth(tmp_path):
+    path = tmp_path / "duplicates.jsonl"
+    path.write_text(
+        '{"a":1,"a":2}\n{"nested":[{"x":1,"\\u0078":2}]}\n{"a":1}',
+        encoding="utf-8",
+    )
+    assert list(validate_jsonl(path)) == []
+    issues = list(validate_jsonl(path, reject_duplicates=True))
+    assert [issue.line for issue in issues] == [1, 2]
+    assert all("duplicate object key" in issue.message for issue in issues)
