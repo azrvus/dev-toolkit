@@ -1,6 +1,7 @@
 """Streaming validation of local UTF-8 evaluation datasets."""
 
 import json
+import math
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,6 +17,13 @@ class JsonlIssue:
 
 def _reject_constant(value: str) -> None:
     raise ValueError("nonstandard JSON constant")
+
+
+def _finite_float(value: str) -> float:
+    number = float(value)
+    if not math.isfinite(number):
+        raise ValueError("number exceeds finite float range")
+    return number
 
 
 def validate_jsonl(
@@ -41,7 +49,9 @@ def validate_jsonl(
                     yield JsonlIssue(line_number, "blank line; remove it or add an object")
                     continue
                 try:
-                    record = json.loads(line, parse_constant=_reject_constant)
+                    record = json.loads(
+                        line, parse_constant=_reject_constant, parse_float=_finite_float
+                    )
                 except json.JSONDecodeError as error:
                     yield JsonlIssue(
                         line_number, f"invalid JSON at column {error.colno}; check syntax"

@@ -15,6 +15,7 @@ from dev_toolkit.cli import main
         (b'[]\nnull\n1\n"text"\n', [1, 2, 3, 4], "JSON object"),
         (b'{secret\n', [1], "invalid JSON"),
         (b'{"x":NaN}\n{"x":Infinity}', [1, 2], "invalid JSON"),
+        (b'{"x":1e999}\n{"x":-1e999}', [1, 2], "invalid JSON"),
         (b'{}\n\xff\n{}', [2], "UTF-8"),
     ],
 )
