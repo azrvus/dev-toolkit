@@ -63,6 +63,12 @@ With no subcommand, the CLI prints `Dev Toolkit CLI operational.`. With `--verbo
 (or `-v`), it also prints `Verbose mode enabled.`. Library utilities are used
 through Python imports. The dataset validation subcommand is documented below.
 
+## Markdown tables
+
+Convert a JSON array to a Markdown table with `dev-toolkit table-json`.
+The [table guide](docs/markdown-tables.md) covers stdin, column selection,
+alignment and the Python formatter.
+
 ## Filesystem utilities
 
 See the [filesystem guide](docs/filesystem-utilities.md) for file searches,

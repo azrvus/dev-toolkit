@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-from typing import Any
+from collections.abc import Mapping
+from typing import Any, Literal
 
-__all__ = ["colorize", "format_table", "progress_bar"]
+__all__ = ["colorize", "format_markdown_table", "format_table", "progress_bar"]
 
 _COLORS: dict[str, str] = {
     "black": "\033[30m",
@@ -77,3 +78,39 @@ def format_table(data: list[dict[str, Any]], headers: list[str] | None = None) -
         rows.append(row_str)
 
     return "\n".join([divider, header_str, divider] + rows + [divider])
+
+
+def _markdown_cell(value: object) -> str:
+    """Escape table delimiters and preserve line breaks within a cell."""
+    return (
+        str(value)
+        .replace("\\", "\\\\")
+        .replace("|", "\\|")
+        .replace("\r\n", "\n")
+        .replace("\r", "\n")
+        .replace("\n", "<br>")
+    )
+
+
+def format_markdown_table(
+    data: list[dict[str, Any]],
+    headers: list[str] | None = None,
+    *,
+    alignment: Mapping[str, Literal["left", "center", "right"]] | None = None,
+) -> str:
+    """Render rows as a Markdown table, using the first row's keys by default."""
+    cols = headers if headers is not None else list(data[0]) if data else []
+    if not cols:
+        return ""
+
+    def row_line(values: list[object]) -> str:
+        return "| " + " | ".join(_markdown_cell(value) for value in values) + " |"
+
+    markers = {"left": ":---", "center": ":---:", "right": "---:"}
+    alignment = alignment or {}
+    if any(col not in cols or value not in markers for col, value in alignment.items()):
+        raise ValueError("Alignment must name an existing column and a valid direction")
+    divider = [markers[alignment[col]] if col in alignment else "---" for col in cols]
+    lines = [row_line(list(cols)), "| " + " | ".join(divider) + " |"]
+    lines.extend(row_line([row.get(col, "") for col in cols]) for row in data)
+    return "\n".join(lines)
