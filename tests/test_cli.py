@@ -61,3 +61,34 @@ def test_version_stays_plain_in_terminal(monkeypatch, capsys):
     with pytest.raises(SystemExit):
         main(["--version"])
     assert capsys.readouterr().out == f"dev-toolkit {__version__}\n"
+
+
+def test_table_json_file_and_options(tmp_path, capsys):
+    path = tmp_path / "rows.json"
+    path.write_text('[{"name":"build","count":2}]', encoding="utf-8")
+    assert main([
+        "table-json", str(path), "--column", "count", "--column", "name",
+        "--right-align", "count",
+    ]) == 0
+    assert capsys.readouterr().out == "| count | name |\n| ---: | --- |\n| 2 | build |\n"
+
+
+def test_table_json_stdin_and_invalid_input(monkeypatch, capsys):
+    from io import StringIO
+
+    monkeypatch.setattr("sys.stdin", StringIO('[{"x":"a|b"}]'))
+    assert main(["table-json", "-"]) == 0
+    assert "a\\|b" in capsys.readouterr().out
+    for content in ['{"x":1}', '[1]', 'bad']:
+        monkeypatch.setattr("sys.stdin", StringIO(content))
+        assert main(["table-json", "-"]) == 1
+        assert "Cannot render table" in capsys.readouterr().err
+
+
+def test_table_json_missing_file_and_unknown_alignment(tmp_path, capsys):
+    assert main(["table-json", str(tmp_path / "missing")]) == 1
+    capsys.readouterr()
+    path = tmp_path / "rows.json"
+    path.write_text('[{"x":1}]', encoding="utf-8")
+    assert main(["table-json", str(path), "--right-align", "missing"]) == 1
+    assert "Cannot render table" in capsys.readouterr().err
